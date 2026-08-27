@@ -1,0 +1,162 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+  Brand tokens. Nothing below this file may hardcode a hex value.
+
+    navy  #0E213E   gold  #FCBD10   ink  #12233F   paper  #F7F8FA
+
+  Gold is the single primary action on any given screen. If two things on a
+  screen are gold, one of them is wrong.
+*/
+@theme inline {
+  --color-navy: var(--brand-navy);
+  --color-gold: var(--brand-gold);
+  --color-ink: var(--brand-ink);
+  --color-paper: var(--brand-paper);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-geist-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --brand-navy: #0e213e;
+  --brand-gold: #fcbd10;
+  --brand-ink: #12233f;
+  --brand-paper: #f7f8fa;
+
+  --radius: 0.625rem;
+
+  --background: var(--brand-paper);
+  --foreground: var(--brand-ink);
+  --card: #ffffff;
+  --card-foreground: var(--brand-ink);
+  --popover: #ffffff;
+  --popover-foreground: var(--brand-ink);
+
+  /* The one primary action. */
+  --primary: var(--brand-gold);
+  --primary-foreground: var(--brand-ink);
+
+  --secondary: var(--brand-navy);
+  --secondary-foreground: var(--brand-paper);
+
+  --muted: #eceef2;
+  --muted-foreground: #5b6880;
+  --accent: #e6e9ef;
+  --accent-foreground: var(--brand-ink);
+  --destructive: oklch(0.577 0.245 27.325);
+
+  --border: #dfe3ea;
+  --input: #dfe3ea;
+  --ring: var(--brand-gold);
+
+  --chart-1: var(--brand-navy);
+  --chart-2: var(--brand-gold);
+  --chart-3: #3a5480;
+  --chart-4: #7d8ba3;
+  --chart-5: #b9c2d1;
+
+  --sidebar: var(--brand-navy);
+  --sidebar-foreground: #d6dded;
+  --sidebar-primary: var(--brand-gold);
+  --sidebar-primary-foreground: var(--brand-ink);
+  --sidebar-accent: #1a3054;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #1d3357;
+  --sidebar-ring: var(--brand-gold);
+}
+
+.dark {
+  --background: #0a1728;
+  --foreground: var(--brand-paper);
+  --card: #10233d;
+  --card-foreground: var(--brand-paper);
+  --popover: #10233d;
+  --popover-foreground: var(--brand-paper);
+
+  --primary: var(--brand-gold);
+  --primary-foreground: var(--brand-ink);
+
+  --secondary: #1a3054;
+  --secondary-foreground: var(--brand-paper);
+
+  --muted: #1a3054;
+  --muted-foreground: #9aa8c0;
+  --accent: #1a3054;
+  --accent-foreground: var(--brand-paper);
+  --destructive: oklch(0.704 0.191 22.216);
+
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: var(--brand-gold);
+
+  --chart-1: var(--brand-gold);
+  --chart-2: #7d8ba3;
+  --chart-3: #3a5480;
+  --chart-4: #b9c2d1;
+  --chart-5: var(--brand-paper);
+
+  --sidebar: var(--brand-navy);
+  --sidebar-foreground: #d6dded;
+  --sidebar-primary: var(--brand-gold);
+  --sidebar-primary-foreground: var(--brand-ink);
+  --sidebar-accent: #1a3054;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #1d3357;
+  --sidebar-ring: var(--brand-gold);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}

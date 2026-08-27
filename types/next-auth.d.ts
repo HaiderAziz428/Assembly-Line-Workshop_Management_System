@@ -1,0 +1,24 @@
+import type { DefaultSession } from "next-auth";
+
+import type { UserRole } from "@/lib/db/schema";
+
+declare module "next-auth" {
+  interface Session {
+    user: {
+      id: string;
+      role: UserRole;
+    } & DefaultSession["user"];
+  }
+
+  interface User {
+    role?: UserRole;
+  }
+}
+
+declare module "next-auth/jwt" {
+  interface JWT {
+    id?: string;
+    /** Present now so Phase-N role checks are a feature, not a migration. */
+    role?: UserRole;
+  }
+}
