@@ -12,11 +12,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import {
-  PRIMARY_NAV_ITEMS,
-  SECONDARY_NAV_ITEMS,
-  WORKSHOP_NAME,
-} from "@/lib/navigation";
+import { PRIMARY_NAV_ITEMS, SECONDARY_NAV_ITEMS } from "@/lib/navigation";
+import { Wordmark } from "@/components/domain/wordmark";
 import { cn } from "@/lib/utils";
 
 /**
@@ -70,7 +67,9 @@ export function MobileNav() {
             </SheetTrigger>
             <SheetContent side="bottom" className="pb-[env(safe-area-inset-bottom)]">
               <SheetHeader>
-                <SheetTitle>{WORKSHOP_NAME}</SheetTitle>
+                <SheetTitle>
+                  <Wordmark size="sm" />
+                </SheetTitle>
               </SheetHeader>
               <ul className="grid grid-cols-2 gap-2 p-4">
                 {SECONDARY_NAV_ITEMS.map((item) => (

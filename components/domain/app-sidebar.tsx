@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { NAV_ITEMS, WORKSHOP_LOCATION, WORKSHOP_NAME } from "@/lib/navigation";
+import { Wordmark } from "@/components/domain/wordmark";
+import { NAV_ITEMS } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
 /** Desktop navigation. Hidden under 768px, where the bottom bar takes over. */
@@ -13,13 +14,8 @@ export function AppSidebar() {
   return (
     <aside className="hidden w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex">
       <div className="border-b border-sidebar-border px-5 py-5">
-        <Link href="/dashboard" className="block">
-          <span className="block text-base font-semibold text-sidebar-accent-foreground">
-            {WORKSHOP_NAME}
-          </span>
-          <span className="mt-0.5 block text-xs text-sidebar-foreground/60">
-            {WORKSHOP_LOCATION}
-          </span>
+        <Link href="/dashboard" className="block text-sidebar-accent-foreground">
+          <Wordmark />
         </Link>
       </div>
 

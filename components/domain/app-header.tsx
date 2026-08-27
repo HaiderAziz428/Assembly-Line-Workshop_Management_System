@@ -2,15 +2,16 @@ import { LogOut } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { signOutAction } from "@/lib/actions/auth";
+import { Wordmark } from "@/components/domain/wordmark";
 import { formatPKLongDate } from "@/lib/dates";
-import { WORKSHOP_NAME } from "@/lib/navigation";
+
 
 /** Workshop name, today's date in Asia/Karachi, sign out. */
 export function AppHeader({ userName }: { userName: string }) {
   return (
     <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-card px-4 py-3 md:px-6">
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold md:hidden">{WORKSHOP_NAME}</p>
+        <Wordmark size="sm" className="md:hidden" />
         <p className="truncate text-xs text-muted-foreground md:text-sm">
           {formatPKLongDate()}
         </p>
