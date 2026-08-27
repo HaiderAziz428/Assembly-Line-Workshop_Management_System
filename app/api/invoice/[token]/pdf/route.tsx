@@ -3,6 +3,7 @@ import { renderToBuffer } from "@react-pdf/renderer";
 import { getInvoiceByToken } from "@/lib/actions/invoices";
 import { InvoicePdf } from "@/lib/pdf/invoice-pdf";
 import { clientKey, rateLimit } from "@/lib/rate-limit";
+import { getSettings } from "@/lib/settings-db";
 
 /** The renderer needs Node — it reads font files from disk. */
 export const runtime = "nodejs";
@@ -24,7 +25,10 @@ export async function GET(
   }
 
   const { token } = await params;
-  const record = await getInvoiceByToken(token);
+  const [record, settings] = await Promise.all([
+    getInvoiceByToken(token),
+    getSettings(),
+  ]);
 
   // Same response either way: a wrong token must not reveal whether an
   // invoice exists behind it.
@@ -37,6 +41,7 @@ export async function GET(
       payments={record.payments}
       paidPaisa={record.paidPaisa}
       balancePaisa={record.balancePaisa}
+      settings={settings}
     />,
   );
 

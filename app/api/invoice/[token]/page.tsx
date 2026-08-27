@@ -6,7 +6,7 @@ import { getInvoiceByToken } from "@/lib/actions/invoices";
 import { formatPK } from "@/lib/dates";
 import { INVOICE_STATUS_LABEL, METHOD_LABEL } from "@/lib/invoices";
 import { formatPKR } from "@/lib/money";
-import { WORKSHOP_LOCATION, WORKSHOP_NAME, WORKSHOP_PHONE } from "@/lib/navigation";
+import { getSettings } from "@/lib/settings-db";
 import { formatPhone, formatReg } from "@/lib/phone";
 import { clientKey, rateLimit } from "@/lib/rate-limit";
 
@@ -31,7 +31,10 @@ export default async function PublicInvoicePage({
   if (!limited.ok) notFound();
 
   const { token } = await params;
-  const record = await getInvoiceByToken(token);
+  const [record, settings] = await Promise.all([
+    getInvoiceByToken(token),
+    getSettings(),
+  ]);
 
   // A wrong token gets the same answer as a missing one.
   if (!record) notFound();
@@ -45,13 +48,13 @@ export default async function PublicInvoicePage({
         <header className="flex flex-wrap items-start justify-between gap-4 bg-navy px-6 py-5 text-paper">
           <div>
             <p className="font-display text-2xl leading-none tracking-wide">
-              {WORKSHOP_NAME.toUpperCase()}
+              {settings.workshopName.toUpperCase()}
             </p>
             <p className="mt-1 font-condensed text-[10px] uppercase tracking-[0.22em] opacity-60">
               Car Workshop — Multan
             </p>
-            <p className="mt-2 text-xs opacity-60">{WORKSHOP_LOCATION}</p>
-            <p className="text-xs opacity-60">{WORKSHOP_PHONE}</p>
+            <p className="mt-2 text-xs opacity-60">{settings.workshopAddress}</p>
+            <p className="text-xs opacity-60">{settings.workshopPhone}</p>
           </div>
           <div className="text-right">
             <p className="text-xs uppercase tracking-[0.2em] opacity-60">Invoice</p>
@@ -180,8 +183,8 @@ export default async function PublicInvoicePage({
 
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/40 px-6 py-4">
           <p className="text-xs text-muted-foreground">
-            {INVOICE_STATUS_LABEL[invoice.status]} · {WORKSHOP_NAME} ·{" "}
-            {WORKSHOP_PHONE}
+            {INVOICE_STATUS_LABEL[invoice.status]} · {settings.workshopName} ·{" "}
+            {settings.workshopPhone}
           </p>
           <a
             href={`/api/invoice/${token}/pdf`}

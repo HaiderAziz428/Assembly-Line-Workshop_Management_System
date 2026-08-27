@@ -212,14 +212,73 @@ stock-in/stock-out. Do not do that — it destroys both the stock figures and th
 
 ---
 
+## Backup and restore
+
+The workshop's entire history lives in this database — every car it has ever touched, every
+invoice, every rupee owed. Losing it ends the business's memory.
+
+```bash
+npm run backup          # timestamped pg_dump into ./backups
+npm run backup:verify   # restore the newest dump and check it
+```
+
+`npm run backup` uses a local `pg_dump` if there is one and falls back to a `postgres:17`
+container otherwise, so it works on a Windows machine with Docker and no Postgres client
+installed. Dumps are in custom format, which `pg_restore` can rebuild into a
+differently-named database.
+
+**A backup that has never been restored is not a backup.** `npm run backup:verify` is the
+drill, automated: it restores the newest dump into a throwaway container, compares the row
+count of every table against the live database, compares the total invoiced value to the
+paisa, and then deletes the container. The live database is never touched. Run it after any
+change to the schema, and at least once a quarter otherwise.
+
+The quiet failure modes it catches are the ones that matter — a dump taken by an older
+`pg_dump`, a dump of the wrong database, a dump truncated by a full disk. All three produce a
+plausible file of roughly the right size, and all three are only discovered by restoring.
+
+### Hosted backups
+
+Supabase takes its own daily backups; on the free plan they are kept for 7 days and there is
+no point-in-time recovery. **Check the retention on your own project** under Database →
+Backups, because it changes with the plan. Those are a second copy, not a copy anyone here
+has ever checked — keep running `npm run backup` as well, and keep at least one dump
+somewhere that is not the same machine as the workshop PC.
+
+`./backups` is gitignored. Never commit a dump: it is every customer's phone number.
+
+### Exporting, which is not the same thing
+
+`/settings/export` downloads every table as CSV in one ZIP. That is the workshop's data in a
+format that outlives this application — if the project is abandoned in five years those files
+still open in Excel. It is not restorable, and it is not a backup.
+
+---
+
+## Operational checks
+
+```bash
+npm run audit:actions   # every Server Action authenticates and validates
+npm run perf            # the ten queries the workshop waits on, against real volume
+npm run stock:verify    # stock quantities against the movement ledger
+npm run verify:phase6   # Phase 6 acceptance criteria
+```
+
+`npm run perf` fails if search exceeds 150ms, the dashboard 300ms, or a report 500ms. Pass
+`--explain` to print the query plans.
+
+---
+
 ## Definition of done, every phase
 
 - [ ] `npm run build` passes with zero TypeScript errors, `strict` on
 - [ ] `npm run lint` clean
 - [ ] Migrations run forward on an empty database
 - [ ] Seed script produces usable demo data
-- [ ] Every new Server Action validates its input with Zod
+- [ ] Every new Server Action validates its input with Zod (`npm run audit:actions`)
+- [ ] Every route segment has an `error.tsx` and a `loading.tsx`; no stack trace is reachable
 - [ ] Every list view works on a 390px-wide screen (staff use a phone at the counter)
+- [ ] Colour is never the only signal — overdue needs an icon or words as well
 - [ ] No currency stored or computed as a float
 - [ ] Acceptance criteria in the phase file all verified by hand
 

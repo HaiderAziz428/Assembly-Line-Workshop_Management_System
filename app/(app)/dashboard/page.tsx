@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
+  Bell,
   Car,
   CheckCircle2,
   Package,
@@ -13,6 +14,7 @@ import {
 import { PageHeader } from "@/components/domain/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { countRemindersDue } from "@/lib/actions/reminders";
 import { fetchDashboard } from "@/lib/actions/reports";
 import { getCurrentUser } from "@/lib/auth-guard";
 import { formatPKR } from "@/lib/money";
@@ -29,7 +31,11 @@ export const metadata: Metadata = { title: "Dashboard" };
  * money in, cars on the floor, money owed.
  */
 export default async function DashboardPage() {
-  const [user, d] = await Promise.all([getCurrentUser(), fetchDashboard()]);
+  const [user, d, remindersDue] = await Promise.all([
+    getCurrentUser(),
+    fetchDashboard(),
+    countRemindersDue(),
+  ]);
 
   return (
     <>
@@ -108,6 +114,25 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
 
+        {/*
+          * Repeat business, before the low-stock nag: a customer who is due
+          * a service and does not hear from us is revenue leaving, and the
+          * only way it gets noticed is if it is on this screen.
+          */}
+        {remindersDue > 0 ? (
+          <Card>
+            <CardContent className="p-0">
+              <Row
+                href="/reminders"
+                label="Reminders to send"
+                value={`${remindersDue} ${remindersDue === 1 ? "customer" : "customers"}`}
+                note="due a service — tap to open WhatsApp"
+                icon={<Bell className="size-4" aria-hidden />}
+              />
+            </CardContent>
+          </Card>
+        ) : null}
+
         {d.lowStockCount > 0 ? (
           <Card className="border-amber-400">
             <CardContent className="p-0">
@@ -129,6 +154,7 @@ export default async function DashboardPage() {
         </Button>
 
         <div className="flex flex-wrap gap-2 pt-2">
+          <QuickLink href="/reminders">Reminders</QuickLink>
           <QuickLink href="/reports?tab=profit">Profit</QuickLink>
           <QuickLink href="/expenses">Expenses</QuickLink>
           <QuickLink href="/invoices">Invoices</QuickLink>

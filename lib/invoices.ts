@@ -2,9 +2,19 @@ import { randomBytes } from "node:crypto";
 
 import type { InvoiceStatus, PaymentMethod } from "@/lib/db/schema";
 
-/** INV-2026-0041 */
-export function formatInvoiceNo(year: number, seq: number): string {
-  return `INV-${year}-${String(seq).padStart(4, "0")}`;
+/**
+ * INV-2026-0041.
+ *
+ * The prefix comes from Settings. It applies to invoices issued from now
+ * on and never rewrites an existing invoice_no — that number is on paper
+ * in a customer's hand, and the immutability trigger would refuse anyway.
+ */
+export function formatInvoiceNo(
+  year: number,
+  seq: number,
+  prefix = "INV",
+): string {
+  return `${prefix}-${year}-${String(seq).padStart(4, "0")}`;
 }
 
 /**

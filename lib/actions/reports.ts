@@ -4,6 +4,12 @@ import { unstable_cache } from "next/cache";
 
 import { getCurrentUser } from "@/lib/auth-guard";
 import {
+  basisSchema,
+  customRangeSchema,
+  periodKeySchema,
+  periodSchema,
+} from "@/lib/validation/queries";
+import {
   getDashboardData,
   getOperationsStats,
   getProfitSummary,
@@ -51,14 +57,14 @@ const dashboardData = cached("dashboard", getDashboardData);
 
 export async function fetchRevenueByDay(period: Period): Promise<DayRow[]> {
   await getCurrentUser();
-  return revenueByDay(period);
+  return revenueByDay(periodSchema.parse(period) as Period);
 }
 
 export async function fetchRevenueSummary(
   period: Period,
 ): Promise<RevenueSummary> {
   await getCurrentUser();
-  return revenueSummary(period);
+  return revenueSummary(periodSchema.parse(period) as Period);
 }
 
 export async function fetchProfitSummary(
@@ -66,9 +72,13 @@ export async function fetchProfitSummary(
   basis: RevenueBasis,
 ): Promise<ProfitSummary> {
   await getCurrentUser();
-  return profitSummary(period, basis);
+  return profitSummary(
+    periodSchema.parse(period) as Period,
+    basisSchema.parse(basis),
+  );
 }
 
+/** Takes nothing: ageing is always measured against today. */
 export async function fetchReceivablesAgeing(): Promise<AgeingRow[]> {
   await getCurrentUser();
   return receivablesAgeing();
@@ -78,7 +88,7 @@ export async function fetchOperationsStats(
   period: Period,
 ): Promise<OperationsStats> {
   await getCurrentUser();
-  return operationsStats(period);
+  return operationsStats(periodSchema.parse(period) as Period);
 }
 
 /** The landing screen. Every figure here links to the list behind it. */
@@ -105,5 +115,8 @@ export async function resolveReportPeriod(
   custom?: { from?: string; to?: string },
 ): Promise<Period> {
   await getCurrentUser();
-  return resolvePeriod(key, custom);
+  return resolvePeriod(
+    periodKeySchema.parse(key),
+    customRangeSchema.parse(custom ?? {}),
+  );
 }

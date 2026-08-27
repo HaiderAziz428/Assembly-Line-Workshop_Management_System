@@ -1,4 +1,5 @@
 import {
+  Bell,
   Gauge,
   Package,
   Receipt,
@@ -29,6 +30,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: "Jobs", href: "/jobs", icon: Wrench, primary: true },
   { label: "Invoices", href: "/invoices", icon: Receipt, primary: true },
   { label: "Customers", href: "/customers", icon: Users },
+  { label: "Reminders", href: "/reminders", icon: Bell },
   { label: "Stock", href: "/stock", icon: Package },
   { label: "Expenses", href: "/expenses", icon: Wallet },
   { label: "Reports", href: "/reports", icon: TrendingUp },

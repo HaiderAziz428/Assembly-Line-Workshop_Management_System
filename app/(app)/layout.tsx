@@ -13,12 +13,31 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
   return (
     <div className="flex min-h-dvh">
+      {/*
+        * Keyboard users land here first. Without it, reaching the job card
+        * form means tabbing through the whole sidebar on every page — which
+        * is how "keyboard accessible" ends up technically true and
+        * practically unusable.
+        */}
+      <a
+        href="#main"
+        className="sr-only rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50"
+      >
+        Skip to content
+      </a>
+
       <AppSidebar />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <AppHeader userName={userName} />
         {/* Bottom padding clears the mobile tab bar. */}
-        <main className="flex-1 px-4 pt-4 pb-24 md:px-6 md:pb-8">{children}</main>
+        <main
+          id="main"
+          tabIndex={-1}
+          className="flex-1 px-4 pt-4 pb-24 md:px-6 md:pb-8"
+        >
+          {children}
+        </main>
       </div>
 
       <MobileNav />

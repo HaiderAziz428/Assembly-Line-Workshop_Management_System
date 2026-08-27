@@ -3,7 +3,8 @@
 import { and, asc, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
-import { getCurrentUser } from "@/lib/auth-guard";
+import { DESTRUCTIVE_ROLES, getCurrentUser, requireUser } from "@/lib/auth-guard";
+import { queryTextSchema } from "@/lib/validation/queries";
 import { pkDateKey } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { customers, vehicleOwnerHistory, vehicles } from "@/lib/db/schema";
@@ -54,7 +55,7 @@ export async function findVehicleByRegistration(
 ): Promise<DuplicateVehicle | null> {
   await getCurrentUser();
 
-  const normalised = normaliseReg(raw ?? "");
+  const normalised = normaliseReg(queryTextSchema.parse(raw));
   if (normalised.length < 3) return null;
 
   const [row] = await db
@@ -189,7 +190,7 @@ export async function updateVehicle(
 }
 
 export async function softDeleteVehicle(id: string): Promise<ActionResult> {
-  await getCurrentUser();
+  await requireUser(DESTRUCTIVE_ROLES);
 
   const [row] = await db
     .select({ customerId: vehicles.customerId })
@@ -330,6 +331,7 @@ export async function getVehicle(id: string) {
  * Autocomplete values come from what has actually been entered, never a fixed
  * list — a hardcoded dropdown of car models will be wrong and will rot.
  */
+/** Takes nothing: every make on record, for the datalist. */
 export async function listMakes(): Promise<string[]> {
   await getCurrentUser();
 
@@ -344,6 +346,7 @@ export async function listMakes(): Promise<string[]> {
 
 export async function listModels(make?: string): Promise<string[]> {
   await getCurrentUser();
+  const wanted = queryTextSchema.parse(make ?? "");
 
   const rows = await db
     .selectDistinct({ model: vehicles.model })
@@ -351,7 +354,7 @@ export async function listModels(make?: string): Promise<string[]> {
     .where(
       and(
         isNull(vehicles.deletedAt),
-        make ? sql`lower(${vehicles.make}) = lower(${make})` : undefined,
+        wanted ? sql`lower(${vehicles.make}) = lower(${wanted})` : undefined,
       ),
     )
     .orderBy(asc(vehicles.model));

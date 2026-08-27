@@ -44,11 +44,25 @@ function Button({
   className,
   variant = "default",
   size = "default",
+  nativeButton,
   ...props
 }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+  /*
+   * A Button given a `render` prop is being drawn as something else —
+   * almost always a next/link anchor. Base UI otherwise assumes a real
+   * <button> and warns that native button semantics have been removed.
+   *
+   * That warning is right, and it matters: a screen reader should announce
+   * "link" for something that navigates and "button" for something that
+   * acts. Defaulting from the presence of `render` gets both correct at all
+   * 41 call sites without any of them having to remember.
+   */
+  const isNative = nativeButton ?? props.render === undefined
+
   return (
     <ButtonPrimitive
       data-slot="button"
+      nativeButton={isNative}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />

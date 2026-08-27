@@ -3,15 +3,19 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeftRight, MessageCircle, Pencil, Plus } from "lucide-react";
 
+import { AddReminderForm } from "@/components/domain/add-reminder-form";
 import { OwnershipHistory } from "@/components/domain/ownership-history";
-import { ServiceHistory } from "@/components/domain/service-history";
 import { PageHeader } from "@/components/domain/page-header";
-import { PhasePlaceholder } from "@/components/domain/phase-placeholder";
+import { ReminderRow } from "@/components/domain/reminder-row";
+import { ServiceHistory } from "@/components/domain/service-history";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getVehicleHistory } from "@/lib/actions/jobs";
+import { listRemindersForVehicle } from "@/lib/actions/reminders";
 import { getVehicle } from "@/lib/actions/vehicles";
+import { todayPK } from "@/lib/periods";
 import { formatPhone, formatReg, toWhatsAppNumber } from "@/lib/phone";
+import { getSettings } from "@/lib/settings-db";
 
 export async function generateMetadata({
   params,
@@ -34,7 +38,16 @@ export default async function VehiclePage({ params }: PageProps<"/vehicles/[id]"
   if (!record) notFound();
 
   const { vehicle, owner, history } = record;
-  const service = await getVehicleHistory(vehicle.id);
+  const [service, openReminders, settings] = await Promise.all([
+    getVehicleHistory(vehicle.id),
+    listRemindersForVehicle(vehicle.id),
+    getSettings(),
+  ]);
+
+  // The highest reading on any job card, not the most recent: odometers are
+  // typed by hand and a slipped digit should not make a car appear to have
+  // travelled backwards.
+  const latestOdometerKm = openReminders[0]?.latestOdometerKm ?? null;
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -134,7 +147,32 @@ export default async function VehiclePage({ params }: PageProps<"/vehicles/[id]"
         </Section>
 
         <Section title="Reminders">
-          <PhasePlaceholder phase="Phase 6" />
+          <div className="space-y-4">
+            {openReminders.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Nothing outstanding for this car. Reminders are offered when a
+                job card is delivered, and can be added here by hand.
+              </p>
+            ) : (
+              <Card className="overflow-hidden p-0">
+                <ul className="divide-y divide-border">
+                  {openReminders.map((row) => (
+                    <ReminderRow
+                      key={row.id}
+                      row={row}
+                      today={todayPK()}
+                      workshopName={settings.workshopName}
+                      workshopPhone={settings.workshopPhone}
+                    />
+                  ))}
+                </ul>
+              </Card>
+            )}
+            <AddReminderForm
+              vehicleId={vehicle.id}
+              latestOdometerKm={latestOdometerKm}
+            />
+          </div>
         </Section>
 
         <Section title="Ownership history">

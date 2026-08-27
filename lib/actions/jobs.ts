@@ -4,7 +4,9 @@ import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import type { ActionResult } from "@/lib/actions/customers";
-import { getCurrentUser } from "@/lib/auth-guard";
+import { DESTRUCTIVE_ROLES, getCurrentUser, requireUser } from "@/lib/auth-guard";
+import { limitSchema, queryTextSchema } from "@/lib/validation/queries";
+import { uuidSchema } from "@/lib/validation/common";
 import { db } from "@/lib/db";
 import {
   ACTIVE_JOB_STATUSES,
@@ -247,7 +249,10 @@ export async function changeJobStatus(
 }
 
 export async function softDeleteJobCard(id: string): Promise<ActionResult> {
-  await getCurrentUser();
+  await requireUser(DESTRUCTIVE_ROLES);
+  if (!uuidSchema.safeParse(id).success) {
+    return { ok: false, error: "That job card no longer exists" };
+  }
 
   const [job] = await db
     .select({ vehicleId: job_cards.vehicleId })
@@ -418,6 +423,13 @@ export async function deleteJobItem(
 ): Promise<ActionResult> {
   const user = await getCurrentUser();
 
+  if (
+    !uuidSchema.safeParse(id).success ||
+    !uuidSchema.safeParse(jobCardId).success
+  ) {
+    return { ok: false, error: "That line item no longer exists" };
+  }
+
   const [line] = await db
     .select({ qty: job_items.qty, stockItemId: job_items.stockItemId })
     .from(job_items)
@@ -533,6 +545,7 @@ export type JobSummary = {
 };
 
 /** The board: active work only. */
+/** Takes nothing: the board always shows every active card. */
 export async function listActiveJobs(): Promise<JobSummary[]> {
   await getCurrentUser();
 
@@ -555,6 +568,7 @@ export async function listActiveJobs(): Promise<JobSummary[]> {
 /** History: everything that has left the floor. */
 export async function listFinishedJobs(limit = 100): Promise<JobSummary[]> {
   await getCurrentUser();
+  const rowCap = limitSchema.parse(limit);
 
   const rows = await db
     .select({ ...jobSummarySelect, ...itemAggregate })
@@ -568,7 +582,7 @@ export async function listFinishedJobs(limit = 100): Promise<JobSummary[]> {
       ),
     )
     .orderBy(desc(job_cards.receivedAt))
-    .limit(limit);
+    .limit(rowCap);
 
   return rows.map(normaliseSummary);
 }
@@ -620,6 +634,7 @@ export async function getJobCard(id: string) {
 /** The last odometer reading for a vehicle, to prefill the next job card. */
 export async function lastOdometer(vehicleId: string): Promise<number | null> {
   await getCurrentUser();
+  if (!uuidSchema.safeParse(vehicleId).success) return null;
 
   const [row] = await db
     .select({ km: job_cards.odometerKm })
@@ -711,7 +726,7 @@ export async function suggestItemDescriptions(
 ): Promise<string[]> {
   await getCurrentUser();
 
-  const q = (query ?? "").trim();
+  const q = queryTextSchema.parse(query);
   if (q.length < 2) return [];
 
   const rows = await db
@@ -735,7 +750,7 @@ export async function suggestItemDescriptions(
 export async function suggestVendors(query: string): Promise<string[]> {
   await getCurrentUser();
 
-  const q = (query ?? "").trim();
+  const q = queryTextSchema.parse(query);
   if (q.length < 2) return [];
 
   const rows = await db

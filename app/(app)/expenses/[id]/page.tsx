@@ -6,6 +6,7 @@ import { ExpenseForm } from "@/components/domain/expense-form";
 import { PageHeader } from "@/components/domain/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { defaultSpentOn, getExpense } from "@/lib/actions/expenses";
+import { getSettings } from "@/lib/settings-db";
 
 export const metadata: Metadata = { title: "Edit expense" };
 
@@ -13,7 +14,11 @@ export default async function EditExpensePage({
   params,
 }: PageProps<"/expenses/[id]">) {
   const { id } = await params;
-  const [expense, today] = await Promise.all([getExpense(id), defaultSpentOn()]);
+  const [expense, today, settings] = await Promise.all([
+    getExpense(id),
+    defaultSpentOn(),
+    getSettings(),
+  ]);
   if (!expense) notFound();
 
   return (
@@ -21,7 +26,11 @@ export default async function EditExpensePage({
       <PageHeader title="Edit expense" description={expense.description} />
       <Card>
         <CardContent>
-          <ExpenseForm expense={expense} defaultSpentOn={today} />
+          <ExpenseForm
+            expense={expense}
+            defaultSpentOn={today}
+            categories={settings.expenseCategories}
+          />
         </CardContent>
       </Card>
 

@@ -40,3 +40,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Intake photos, local-disk driver. Blob storage in production.
+.uploads/
+
+# Database dumps. Never commit these — they are the whole business.
+backups/

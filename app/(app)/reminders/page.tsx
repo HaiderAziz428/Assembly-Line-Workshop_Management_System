@@ -1,0 +1,99 @@
+import type { Metadata } from "next";
+
+import { PageHeader } from "@/components/domain/page-header";
+import { ReminderRow } from "@/components/domain/reminder-row";
+import { Card } from "@/components/ui/card";
+import { listReminders, type ReminderRow as Row } from "@/lib/actions/reminders";
+import { todayPK } from "@/lib/periods";
+import { BUCKET_LABEL, type ReminderBucket } from "@/lib/reminders";
+import { getSettings } from "@/lib/settings-db";
+
+export const metadata: Metadata = { title: "Reminders" };
+
+/** Due-ness is relative to today, so this must never be cached. */
+export const dynamic = "force-dynamic";
+
+export default async function RemindersPage() {
+  const [{ overdue, due, upcoming }, settings] = await Promise.all([
+    listReminders(),
+    getSettings(),
+  ]);
+
+  const today = todayPK();
+  const total = overdue.length + due.length + upcoming.length;
+
+  const groups: { bucket: ReminderBucket; rows: Row[]; hint: string }[] = [
+    {
+      bucket: "overdue",
+      rows: overdue,
+      hint: "Past the date. These are the ones drifting to another workshop.",
+    },
+    {
+      bucket: "due",
+      rows: due,
+      hint: "Due now, or before the month is out.",
+    },
+    {
+      bucket: "upcoming",
+      rows: upcoming,
+      hint: "Nothing to do yet — here so nothing arrives as a surprise.",
+    },
+  ];
+
+  return (
+    <>
+      <PageHeader
+        title="Reminders"
+        description={
+          total === 0
+            ? "Nothing outstanding."
+            : `${overdue.length + due.length} to contact, ${upcoming.length} coming up.`
+        }
+      />
+
+      {/* Said once, plainly, so nobody waits for messages that never send. */}
+      <p className="mb-6 text-sm text-muted-foreground">
+        Nothing here is sent automatically. Tap WhatsApp to open the message
+        with the customer&rsquo;s details already filled in, then send it
+        yourself.
+      </p>
+
+      {total === 0 ? (
+        <Card className="p-8 text-center text-sm text-muted-foreground">
+          No open reminders. They are raised when a job card is delivered, and
+          can be added by hand from any vehicle.
+        </Card>
+      ) : (
+        <div className="space-y-8">
+          {groups.map((group) =>
+            group.rows.length === 0 ? null : (
+              <section key={group.bucket}>
+                <h2 className="text-sm font-semibold">
+                  {BUCKET_LABEL[group.bucket]}
+                  <span className="ml-2 font-normal text-muted-foreground tabular-nums">
+                    {group.rows.length}
+                  </span>
+                </h2>
+                <p className="mb-2 text-xs text-muted-foreground">{group.hint}</p>
+
+                <Card className="overflow-hidden p-0">
+                  <ul className="divide-y divide-border">
+                    {group.rows.map((row) => (
+                      <ReminderRow
+                        key={row.id}
+                        row={row}
+                        today={today}
+                        workshopName={settings.workshopName}
+                        workshopPhone={settings.workshopPhone}
+                      />
+                    ))}
+                  </ul>
+                </Card>
+              </section>
+            ),
+          )}
+        </div>
+      )}
+    </>
+  );
+}

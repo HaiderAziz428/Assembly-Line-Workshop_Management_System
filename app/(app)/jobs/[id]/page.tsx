@@ -10,11 +10,14 @@ import { JobStatusControl } from "@/components/domain/job-status-control";
 import { LineItemsEditor } from "@/components/domain/line-items-editor";
 import { MarginPanel } from "@/components/domain/margin-panel";
 import { PageHeader } from "@/components/domain/page-header";
+import { PhotoUploader } from "@/components/domain/photo-uploader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { invoiceForJob } from "@/lib/actions/invoices";
 import { getJobCard } from "@/lib/actions/jobs";
+import { listJobPhotos } from "@/lib/actions/photos";
 import { getJobMargin } from "@/lib/actions/stock";
+import { DESTRUCTIVE_ROLES, getCurrentUser } from "@/lib/auth-guard";
 import { formatPK } from "@/lib/dates";
 import { isOverdue } from "@/lib/jobs";
 import { formatPhone, formatReg, toWhatsAppNumber } from "@/lib/phone";
@@ -33,8 +36,12 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
   if (!record) notFound();
 
   const { job, vehicle, customer, items } = record;
-  const invoice = await invoiceForJob(job.id);
-  const margin = await getJobMargin(job.id);
+  const [invoice, margin, photos, user] = await Promise.all([
+    invoiceForJob(job.id),
+    getJobMargin(job.id),
+    listJobPhotos(job.id),
+    getCurrentUser(),
+  ]);
   // An invoice can be issued once the work is finished and there is
   // something to charge for.
   const canInvoice =
@@ -162,6 +169,20 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
             jobCardId={job.id}
             items={items}
             readOnly={locked}
+          />
+        </section>
+
+        <section>
+          <h2 className="mb-3 font-condensed text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            Photos
+          </h2>
+          {/* Never shown on the public invoice link — these are pictures of
+              a customer's car and its plate, and the link is unauthenticated
+              by design. */}
+          <PhotoUploader
+            jobCardId={job.id}
+            photos={photos}
+            canDelete={(DESTRUCTIVE_ROLES as readonly string[]).includes(user.role)}
           />
         </section>
 

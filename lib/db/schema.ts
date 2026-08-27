@@ -706,7 +706,13 @@ export const expenses = pgTable(
     id: uuid("id")
       .primaryKey()
       .default(sql`gen_random_uuid()`),
-    category: text("category").$type<ExpenseCategory>().notNull(),
+    /*
+     * Plain text, not the union: since Phase 6 the category list is edited
+     * in Settings, so the set of valid slugs is data rather than code. The
+     * Server Action checks membership against the current list; the
+     * constants below remain the defaults a fresh install starts with.
+     */
+    category: text("category").notNull(),
     description: text("description").notNull(),
     amountPaisa: bigint("amount_paisa", { mode: "number" }).notNull(),
     /** The date it applies to, not the date it was typed in. */
@@ -732,3 +738,217 @@ export const expenses = pgTable(
 
 export type Expense = typeof expenses.$inferSelect;
 export type NewExpense = typeof expenses.$inferInsert;
+
+/* ── app_settings (Phase 6) ──────────────────────────────────────────── */
+
+/**
+ * A single row, id fixed at 1. Not key/value: the settings are a known,
+ * closed set, and a typed row means a typo in a key is a compile error
+ * rather than a silently missing workshop address on every invoice.
+ *
+ * Every column is nullable. Null means "use the code default" from
+ * lib/settings.ts, so an empty table is a working system and the invoice
+ * pad's details survive as the fallback.
+ */
+export const app_settings = pgTable("app_settings", {
+  /** Always 1. The check constraint makes a second row impossible. */
+  id: integer("id").primaryKey().default(1),
+
+  workshopName: text("workshop_name"),
+  workshopTrade: text("workshop_trade"),
+  workshopAddress: text("workshop_address"),
+  workshopPhone: text("workshop_phone"),
+  /** Blob URL of an uploaded logo; null falls back to the bundled mark. */
+  logoUrl: text("logo_url"),
+
+  /** "INV" gives INV-2026-0001. */
+  invoicePrefix: text("invoice_prefix"),
+  /**
+   * Basis points, not a percent: 17.5% is 1750. A float here would put
+   * 0.30000000000000004 rupees on an invoice.
+   */
+  defaultTaxBp: integer("default_tax_bp"),
+  invoiceFooter: text("invoice_footer"),
+
+  /**
+   * The expense category list as [{ slug, label }]. Slugs are generated
+   * once and never re-derived from the label, so renaming "Fuel" to
+   * "Fuel and oil" does not orphan a year of expense rows.
+   */
+  expenseCategories: text("expense_categories"),
+
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export type AppSettings = typeof app_settings.$inferSelect;
+export type NewAppSettings = typeof app_settings.$inferInsert;
+
+/* ── reminders (Phase 6) ─────────────────────────────────────────────── */
+
+export const REMINDER_TYPES = ["service", "inspection", "custom"] as const;
+export type ReminderType = (typeof REMINDER_TYPES)[number];
+
+/**
+ * "If a delivered job mentions `oil`, the car is due an oil change in
+ * 5,000 km or 6 months."
+ *
+ * A table rather than a constant because the workshop knows its own
+ * intervals — Multan dust is not the manufacturer's test track — and
+ * changing one should not need a deploy.
+ */
+export const reminder_rules = pgTable(
+  "reminder_rules",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    /** Matched case-insensitively against every line item description. */
+    matchText: text("match_text").notNull(),
+    /** What the generated reminder will be called. */
+    label: text("label").notNull(),
+    type: text("type").$type<ReminderType>().notNull().default("service"),
+    /** Either may be null; a rule with both fires on whichever lands first. */
+    intervalKm: integer("interval_km"),
+    intervalMonths: integer("interval_months"),
+    active: text("active").$type<"yes" | "no">().notNull().default("yes"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("reminder_rules_sort_idx").on(table.sortOrder)],
+);
+
+export type ReminderRule = typeof reminder_rules.$inferSelect;
+export type NewReminderRule = typeof reminder_rules.$inferInsert;
+
+/**
+ * A car that had an oil change 5,000 km ago is a job waiting to be booked.
+ * Without this row the customer drifts to whoever is nearest.
+ *
+ * Nothing here sends anything. A person opens /reminders, reads the list,
+ * and taps WhatsApp — see docs/phase-6-notes.md for why.
+ */
+export const reminders = pgTable(
+  "reminders",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    vehicleId: uuid("vehicle_id")
+      .notNull()
+      .references(() => vehicles.id),
+    /**
+     * Who to contact. Copied at creation like job_cards.customer_id, so a
+     * reminder raised before the car was sold still names the person who
+     * actually had the work done.
+     */
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id),
+    type: text("type").$type<ReminderType>().notNull().default("service"),
+    label: text("label").notNull(),
+    /** At least one of due_date / due_odometer — enforced in migration 0012. */
+    dueDate: date("due_date"),
+    dueOdometer: integer("due_odometer"),
+    sourceJobId: uuid("source_job_id").references(() => job_cards.id),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    dismissedAt: timestamp("dismissed_at", { withTimezone: true }),
+    note: text("note"),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    /** The /reminders list: open rows, soonest first. */
+    index("reminders_due_date_idx").on(table.dueDate),
+    index("reminders_vehicle_idx").on(table.vehicleId),
+    index("reminders_customer_idx").on(table.customerId),
+  ],
+);
+
+export type Reminder = typeof reminders.$inferSelect;
+export type NewReminder = typeof reminders.$inferInsert;
+
+/* ── vehicle_photos (Phase 6) ────────────────────────────────────────── */
+
+export const PHOTO_KINDS = ["intake", "delivery", "damage", "other"] as const;
+export type PhotoKind = (typeof PHOTO_KINDS)[number];
+
+/**
+ * Photographs of the car at drop-off. This exists to settle "that scratch
+ * was already there", which every workshop argues about and usually loses.
+ *
+ * The image itself is in blob storage, never in Postgres. These rows are
+ * private: they are behind auth and are deliberately absent from the
+ * public invoice link.
+ */
+export const vehicle_photos = pgTable(
+  "vehicle_photos",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    /** Cascades: deleting the job card should not leave orphan rows. */
+    jobCardId: uuid("job_card_id")
+      .notNull()
+      .references(() => job_cards.id, { onDelete: "cascade" }),
+    vehicleId: uuid("vehicle_id")
+      .notNull()
+      .references(() => vehicles.id),
+    url: text("url").notNull(),
+    /** Kept so the blob can be deleted from storage, not just from the table. */
+    storageKey: text("storage_key"),
+    kind: text("kind").$type<PhotoKind>().notNull().default("intake"),
+    caption: text("caption"),
+    /** After compression. Shown in the UI so a fat upload is visible. */
+    bytes: integer("bytes"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("vehicle_photos_job_idx").on(table.jobCardId),
+    index("vehicle_photos_vehicle_idx").on(table.vehicleId),
+  ],
+);
+
+export type VehiclePhoto = typeof vehicle_photos.$inferSelect;
+export type NewVehiclePhoto = typeof vehicle_photos.$inferInsert;
+
+/* ── relations (Phase 6) ─────────────────────────────────────────────── */
+
+export const remindersRelations = relations(reminders, ({ one }) => ({
+  vehicle: one(vehicles, {
+    fields: [reminders.vehicleId],
+    references: [vehicles.id],
+  }),
+  customer: one(customers, {
+    fields: [reminders.customerId],
+    references: [customers.id],
+  }),
+  sourceJob: one(job_cards, {
+    fields: [reminders.sourceJobId],
+    references: [job_cards.id],
+  }),
+}));
+
+export const vehiclePhotosRelations = relations(vehicle_photos, ({ one }) => ({
+  jobCard: one(job_cards, {
+    fields: [vehicle_photos.jobCardId],
+    references: [job_cards.id],
+  }),
+  vehicle: one(vehicles, {
+    fields: [vehicle_photos.vehicleId],
+    references: [vehicles.id],
+  }),
+}));

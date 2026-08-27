@@ -18,11 +18,12 @@ import {
   fetchRevenueByDay,
   fetchRevenueSummary,
 } from "@/lib/actions/reports";
-import { EXPENSE_CATEGORY_LABEL } from "@/lib/expenses";
 import { STATUS_LABEL } from "@/lib/jobs";
 import type { JobStatus } from "@/lib/db/schema";
 import { formatPKR } from "@/lib/money";
 import { formatDayKey, resolvePeriod, type PeriodKey } from "@/lib/periods";
+import { categoryLabel } from "@/lib/settings";
+import { getSettings } from "@/lib/settings-db";
 import { BASIS_LABEL, type RevenueBasis } from "@/lib/reports/labels";
 import { cn } from "@/lib/utils";
 
@@ -217,7 +218,10 @@ async function Profit({
   period: ReturnType<typeof resolvePeriod>;
   basis: RevenueBasis;
 }) {
-  const p = await fetchProfitSummary(period, basis);
+  const [p, settings] = await Promise.all([
+    fetchProfitSummary(period, basis),
+    getSettings(),
+  ]);
 
   const steps = [
     { label: `Revenue (${BASIS_LABEL[basis].toLowerCase()})`, paisa: p.revenuePaisa },
@@ -296,7 +300,7 @@ async function Profit({
                 key={c.category}
                 className="flex items-center justify-between px-4 py-2 text-sm"
               >
-                <span>{EXPENSE_CATEGORY_LABEL[c.category]}</span>
+                <span>{categoryLabel(c.category, settings.expenseCategories)}</span>
                 <span className="tabular-nums">{formatPKR(c.totalPaisa)}</span>
               </li>
             ))}

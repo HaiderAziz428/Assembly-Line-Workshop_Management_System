@@ -3,13 +3,14 @@ import { config } from "dotenv";
 config({ path: ".env.local" });
 
 import { hash } from "bcryptjs";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
 import {
   customers,
   expenses,
+  reminders,
   invoice_lines,
   invoices,
   job_cards,
@@ -24,6 +25,7 @@ import {
   type JobStatus,
   type PaymentMethod,
   type ExpenseCategory,
+  type ReminderType,
   type StockCategory,
   type StockUnit,
 } from "@/lib/db/schema";
@@ -670,6 +672,37 @@ async function main() {
       console.log(
         `Added ${made} invoices with payments and ${volumeExpenses.length} more expenses`,
       );
+
+      /*
+       * Reminders, so the /reminders screen and its due calculation are
+       * measured against a real backlog rather than the handful the demo
+       * set raises. Spread across overdue, due and upcoming, because the
+       * three buckets are what the page actually has to sort.
+       */
+      const REMINDER_LABELS: [string, ReminderType][] = [
+        ["Engine oil change", "service"],
+        ["Filter change", "service"],
+        ["Brake check", "inspection"],
+        ["Tyre rotation", "service"],
+      ];
+
+      const reminderRows = volumeVehicles.slice(0, 1500).map((car, n) => {
+        const [label, type] = REMINDER_LABELS[n % REMINDER_LABELS.length]!;
+        // -120 to +240 days, so every bucket is populated.
+        const offset = ((n * 5077) % 361) - 120;
+        const due = new Date(Date.now() + offset * 86400000);
+        return {
+          vehicleId: car.id,
+          customerId: car.customerId,
+          type,
+          label,
+          dueDate: due.toISOString().slice(0, 10),
+          dueOdometer: 40000 + ((n * 733) % 120000),
+        };
+      });
+
+      await db.insert(reminders).values(reminderRows);
+      console.log(`Raised ${reminderRows.length} reminders`);
     }
 
     /* 7b. the shelf, with an opening purchase for each item */
@@ -886,7 +919,22 @@ async function main() {
           receivedAt: job_cards.receivedAt,
         })
         .from(job_cards)
-        .where(eq(job_cards.status, "delivered"));
+        /*
+         * Delivered work that has NOT already been invoiced.
+         *
+         * Without the second clause a re-run — which is exactly what
+         * `--volume` on an existing database is — tries to issue a second
+         * invoice for every job card that already has one, and dies on
+         * invoices_job_card_unique after the volume rows have landed.
+         */
+        .where(
+          and(
+            eq(job_cards.status, "delivered"),
+            sql`not exists (
+              select 1 from ${invoices} inv where inv.job_card_id = ${job_cards}.id
+            )`,
+          ),
+        );
 
       const year = new Date().getFullYear();
       const methods: PaymentMethod[] = ["cash", "bank", "easypaisa", "jazzcash"];

@@ -5,19 +5,21 @@ import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/actions/customers";
-import { getCurrentUser } from "@/lib/auth-guard";
+import { DESTRUCTIVE_ROLES, getCurrentUser, requireUser } from "@/lib/auth-guard";
+import { expenseFilterSchema } from "@/lib/validation/queries";
 import { db } from "@/lib/db";
-import {
-  EXPENSE_CATEGORIES,
-  expenses,
-  type Expense,
-  type ExpenseCategory,
-} from "@/lib/db/schema";
+import { expenses, type Expense } from "@/lib/db/schema";
 import { isDayKey, todayPK, type DayKey } from "@/lib/periods";
+import { getSettings } from "@/lib/settings-db";
 import { moneySchema, optionalTextSchema, uuidSchema } from "@/lib/validation/common";
 
 const expenseSchema = z.object({
-  category: z.enum(EXPENSE_CATEGORIES, { error: "Choose a category" }),
+  /*
+   * Validated against the list in Settings rather than a fixed enum, so a
+   * category the workshop added is accepted — but still a closed set, so a
+   * crafted request cannot invent one and split the report.
+   */
+  category: z.string().trim().min(1, "Choose a category"),
   description: z
     .string()
     .trim()
@@ -70,6 +72,16 @@ function invalidateReports() {
   revalidatePath("/dashboard");
 }
 
+/**
+ * The category has to be one Settings currently offers. Zod cannot know
+ * the list at module load, so the check happens here, once, for both the
+ * create and the update path.
+ */
+async function knownCategory(slug: string): Promise<boolean> {
+  const { expenseCategories } = await getSettings();
+  return expenseCategories.some((c) => c.slug === slug);
+}
+
 export async function createExpense(
   formData: FormData,
 ): Promise<ActionResult<{ id: string }>> {
@@ -77,6 +89,14 @@ export async function createExpense(
 
   const parsed = expenseSchema.safeParse(formValues(formData));
   if (!parsed.success) return { ok: false, ...issues(parsed.error) };
+
+  if (!(await knownCategory(parsed.data.category))) {
+    return {
+      ok: false,
+      error: "That category is not in the list",
+      fieldErrors: { category: "Choose a category" },
+    };
+  }
 
   const [row] = await db
     .insert(expenses)
@@ -107,6 +127,14 @@ export async function updateExpense(
   });
   if (!parsed.success) return { ok: false, ...issues(parsed.error) };
 
+  if (!(await knownCategory(parsed.data.category))) {
+    return {
+      ok: false,
+      error: "That category is not in the list",
+      fieldErrors: { category: "Choose a category" },
+    };
+  }
+
   await db
     .update(expenses)
     .set({
@@ -125,7 +153,7 @@ export async function updateExpense(
 }
 
 export async function softDeleteExpense(id: string): Promise<ActionResult> {
-  await getCurrentUser();
+  await requireUser(DESTRUCTIVE_ROLES);
 
   await db
     .update(expenses)
@@ -139,15 +167,16 @@ export async function softDeleteExpense(id: string): Promise<ActionResult> {
 export type ExpenseListResult = {
   rows: Expense[];
   totalPaisa: number;
-  byCategory: { category: ExpenseCategory; totalPaisa: number }[];
+  byCategory: { category: string; totalPaisa: number }[];
 };
 
 export async function listExpenses(filter: {
   from: DayKey;
   to: DayKey;
-  category?: ExpenseCategory;
+  category?: string;
 }): Promise<ExpenseListResult> {
   await getCurrentUser();
+  expenseFilterSchema.parse(filter);
 
   const where = and(
     isNull(expenses.deletedAt),

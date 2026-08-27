@@ -3,7 +3,8 @@
 import { and, count, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
-import { getCurrentUser } from "@/lib/auth-guard";
+import { DESTRUCTIVE_ROLES, getCurrentUser, requireUser } from "@/lib/auth-guard";
+import { pageSchema, queryTextSchema } from "@/lib/validation/queries";
 import { db } from "@/lib/db";
 import { customers, job_cards, vehicles } from "@/lib/db/schema";
 import { CUSTOMERS_PER_PAGE } from "@/lib/constants";
@@ -57,7 +58,7 @@ export async function findCustomerByPhone(
 ): Promise<DuplicateCustomer | null> {
   await getCurrentUser();
 
-  const normalised = normalisePhone(rawPhone ?? "");
+  const normalised = normalisePhone(queryTextSchema.parse(rawPhone));
   if (normalised.length < 7) return null;
 
   const [row] = await db
@@ -169,7 +170,7 @@ export async function updateCustomer(
  * accident must not take the car's whole history with it.
  */
 export async function softDeleteCustomer(id: string): Promise<ActionResult> {
-  await getCurrentUser();
+  await requireUser(DESTRUCTIVE_ROLES);
 
   await db
     .update(customers)
@@ -212,7 +213,7 @@ export async function listCustomers(page = 1): Promise<{
 }> {
   await getCurrentUser();
 
-  const current = Math.max(page, 1);
+  const current = pageSchema.parse(page);
   const offset = (current - 1) * CUSTOMERS_PER_PAGE;
 
   const [rows, totals] = await Promise.all([
@@ -290,7 +291,7 @@ export async function getCustomer(id: string) {
 export async function searchCustomersForPicker(query: string) {
   await getCurrentUser();
 
-  const q = (query ?? "").trim();
+  const q = queryTextSchema.parse(query);
   if (q.length < 2) return [];
 
   const normalised = normalisePhone(q);

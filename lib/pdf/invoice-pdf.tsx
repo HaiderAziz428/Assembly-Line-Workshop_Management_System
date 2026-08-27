@@ -13,15 +13,9 @@ import {
 
 import { formatPK } from "@/lib/dates";
 import type { Invoice, InvoiceLine, Payment } from "@/lib/db/schema";
-import {
-  BANK_ACCOUNTS,
-  THANK_YOU,
-  WORKSHOP_INVOICE_ADDRESS,
-  WORKSHOP_NAME,
-  WORKSHOP_PHONE_PRINTED,
-  WORKSHOP_TRADE,
-} from "@/lib/workshop";
 import { formatPhone, formatReg } from "@/lib/phone";
+import { DEFAULT_SETTINGS, type ResolvedSettings } from "@/lib/settings";
+import { BANK_ACCOUNTS } from "@/lib/workshop";
 
 /**
  * The invoice PDF, laid out to match the workshop's printed pad: the gear
@@ -224,6 +218,13 @@ export type InvoicePdfData = {
   payments: Payment[];
   paidPaisa: number;
   balancePaisa: number;
+  /**
+   * The workshop's own details, from Settings. Optional so a test or a
+   * script can render an invoice without a database; it then prints the
+   * details from the physical pad, which is what it printed before
+   * Settings existed.
+   */
+  settings?: ResolvedSettings;
 };
 
 export function InvoicePdf({
@@ -231,15 +232,26 @@ export function InvoicePdf({
   lines,
   paidPaisa,
   balancePaisa,
+  settings = DEFAULT_SETTINGS,
 }: InvoicePdfData) {
   registerFonts();
+
+  /*
+   * The wordmark is drawn as two stacked lines of the workshop name. A
+   * one-word name gets one line rather than an empty second one.
+   */
+  const nameLines = settings.workshopName.trim().split(/\s+/);
+  const wordmark =
+    nameLines.length > 1
+      ? [nameLines[0], nameLines.slice(1).join(" ")].join("\n")
+      : settings.workshopName;
 
   const voided = Boolean(invoice.voidedAt);
 
   return (
     <Document
-      title={`${invoice.invoiceNo} — ${WORKSHOP_NAME}`}
-      author={WORKSHOP_NAME}
+      title={`${invoice.invoiceNo} — ${settings.workshopName}`}
+      author={settings.workshopName}
       subject={`Invoice for ${invoice.vehicleReg}`}
     >
       <Page size="A4" style={s.page}>
@@ -251,8 +263,8 @@ export function InvoicePdf({
                 @react-pdf/renderer's Image, not an HTML img; it has no alt
                 prop and a PDF carries no alternative text. */}
             <Image style={s.mark} src={logoMark()} />
-            <Text style={s.wordmark}>ASSEMBLY{"\n"}LINE</Text>
-            <Text style={s.trade}>{WORKSHOP_TRADE.toUpperCase()}</Text>
+            <Text style={s.wordmark}>{wordmark.toUpperCase()}</Text>
+            <Text style={s.trade}>{settings.workshopTrade.toUpperCase()}</Text>
           </View>
 
           <View style={{ width: 200 }}>
@@ -323,7 +335,7 @@ export function InvoicePdf({
         </View>
 
         <View style={s.belowTable}>
-          <Text style={s.thanks}>{THANK_YOU}</Text>
+          <Text style={s.thanks}>{settings.invoiceFooter}</Text>
 
           <View style={s.totalBox}>
             {invoice.discountPaisa > 0 ? (
@@ -422,8 +434,8 @@ export function InvoicePdf({
           </View>
 
           <View style={s.footerRule}>
-            <Text style={s.footerText}>{WORKSHOP_PHONE_PRINTED}</Text>
-            <Text style={s.footerText}>{WORKSHOP_INVOICE_ADDRESS}</Text>
+            <Text style={s.footerText}>{settings.workshopPhone}</Text>
+            <Text style={s.footerText}>{settings.workshopAddress.toUpperCase()}</Text>
           </View>
         </View>
       </Page>

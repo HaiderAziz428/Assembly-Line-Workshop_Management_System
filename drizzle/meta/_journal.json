@@ -85,6 +85,20 @@
       "when": 1787866598218,
       "tag": "0011_report_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1787869753878,
+      "tag": "0012_reminders_photos_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1787869756878,
+      "tag": "0013_reminder_constraints",
+      "breakpoints": true
     }
   ]
 }

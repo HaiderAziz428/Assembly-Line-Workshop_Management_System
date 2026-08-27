@@ -4,7 +4,8 @@ import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import type { ActionResult } from "@/lib/actions/customers";
-import { getCurrentUser } from "@/lib/auth-guard";
+import { DESTRUCTIVE_ROLES, getCurrentUser, requireUser } from "@/lib/auth-guard";
+import { limitSchema, queryTextSchema } from "@/lib/validation/queries";
 import { db } from "@/lib/db";
 import {
   job_cards,
@@ -113,7 +114,7 @@ export async function updateStockItem(
 }
 
 export async function softDeleteStockItem(id: string): Promise<ActionResult> {
-  await getCurrentUser();
+  await requireUser(DESTRUCTIVE_ROLES);
 
   await db
     .update(stock_items)
@@ -316,6 +317,7 @@ const itemSelect = {
 };
 
 /** Low stock first — this list exists to be acted on. */
+/** Takes nothing: the stock screen filters in the browser. */
 export async function listStock(): Promise<StockRow[]> {
   await getCurrentUser();
 
@@ -337,6 +339,7 @@ export async function listStock(): Promise<StockRow[]> {
 /** The list to check before going to the market. */
 export async function getLowStock(limit?: number): Promise<StockRow[]> {
   await getCurrentUser();
+  const rowCap = limitSchema.parse(limit ?? 200);
 
   const rows = await db
     .select(itemSelect)
@@ -348,7 +351,7 @@ export async function getLowStock(limit?: number): Promise<StockRow[]> {
       ),
     )
     .orderBy(asc(stock_items.qtyOnHand), asc(stock_items.name))
-    .limit(limit ?? 200);
+    .limit(rowCap);
 
   return rows.map(toRow);
 }
@@ -412,7 +415,7 @@ export async function getStockItem(id: string) {
 export async function searchStock(query: string): Promise<StockRow[]> {
   await getCurrentUser();
 
-  const q = (query ?? "").trim();
+  const q = queryTextSchema.parse(query);
 
   const rows = await db
     .select(itemSelect)
@@ -463,6 +466,15 @@ export async function getJobMargin(jobCardId: string) {
 }
 
 /** The same figures for an invoice, via the job card it came from. */
+/**
+ * The margin behind an invoice.
+ *
+ * Authenticates in its own right rather than relying on getJobMargin
+ * doing it: this is cost and profit, it is an endpoint of its own, and
+ * inherited protection is the kind that disappears in a refactor without
+ * anybody noticing.
+ */
 export async function getInvoiceMargin(jobCardId: string) {
+  await getCurrentUser();
   return getJobMargin(jobCardId);
 }

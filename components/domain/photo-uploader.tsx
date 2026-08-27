@@ -1,0 +1,278 @@
+"use client";
+
+import { Camera, Loader2, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { deleteJobPhoto, uploadJobPhoto } from "@/lib/actions/photos";
+import type { PhotoKind, VehiclePhoto } from "@/lib/db/schema";
+import {
+  fitTo,
+  formatBytes,
+  JPEG_QUALITY,
+  MAX_PHOTOS_PER_JOB,
+  PHOTO_KIND_LABEL,
+  SUGGESTED_ANGLES,
+  isAcceptedType,
+} from "@/lib/photos";
+
+/**
+ * Photograph the car at drop-off.
+ *
+ * This settles "that scratch was already there", which every workshop
+ * argues about and, without a photograph, usually loses.
+ *
+ * The compression is the point. A phone camera produces a 6MB file, the
+ * workshop is on mobile data, and four of those at intake is 24MB before
+ * a single car has been worked on. Resizing to 1600px and re-encoding at
+ * quality 80 in the browser turns each into roughly 400KB, and a scratch
+ * is still perfectly legible at that size.
+ */
+export function PhotoUploader({
+  jobCardId,
+  photos,
+  canDelete,
+}: {
+  jobCardId: string;
+  photos: VehiclePhoto[];
+  /** Deleting evidence is owner-only; the button is hidden otherwise. */
+  canDelete: boolean;
+}) {
+  const router = useRouter();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const [viewing, setViewing] = useState<VehiclePhoto | null>(null);
+  const [kind, setKind] = useState<PhotoKind>("intake");
+
+  const full = photos.length >= MAX_PHOTOS_PER_JOB;
+
+  /**
+   * Resize and re-encode in a canvas.
+   *
+   * createImageBitmap over an <img> with an object URL: it decodes off the
+   * main thread, so picking four photos does not freeze the phone, and it
+   * honours the EXIF orientation flag — without that a portrait photo from
+   * a phone arrives on its side.
+   */
+  async function compress(file: File): Promise<File> {
+    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const { width, height } = fitTo(bitmap.width, bitmap.height);
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+
+    const context = canvas.getContext("2d");
+    if (!context) {
+      bitmap.close();
+      // No canvas means no compression. Sending the original would be a
+      // 6MB upload on mobile data, so stop and say why.
+      throw new Error("This browser cannot resize photos");
+    }
+
+    context.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close();
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", JPEG_QUALITY),
+    );
+    if (!blob) throw new Error("Could not compress that photo");
+
+    return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", {
+      type: "image/jpeg",
+    });
+  }
+
+  async function onPick(files: FileList | null) {
+    if (!files || files.length === 0) return;
+
+    const room = MAX_PHOTOS_PER_JOB - photos.length;
+    const chosen = Array.from(files).slice(0, room);
+    if (files.length > room) {
+      toast.warning(`Only ${room} more will fit on this job card`);
+    }
+
+    for (const file of chosen) {
+      if (!isAcceptedType(file.type)) {
+        toast.error(`${file.name} is not an image`);
+        continue;
+      }
+
+      setBusy(file.name);
+      try {
+        const compressed = await compress(file);
+
+        const fd = new FormData();
+        fd.set("jobCardId", jobCardId);
+        fd.set("kind", kind);
+        fd.set("file", compressed);
+
+        const result = await uploadJobPhoto(fd);
+        if (!result.ok) {
+          toast.error(result.error);
+          continue;
+        }
+        toast.success(
+          `Saved — ${formatBytes(file.size)} became ${formatBytes(result.data.bytes)}`,
+        );
+      } catch (error) {
+        toast.error(
+          error instanceof Error ? error.message : "Could not add that photo",
+        );
+      } finally {
+        setBusy(null);
+      }
+    }
+
+    if (inputRef.current) inputRef.current.value = "";
+    router.refresh();
+  }
+
+  function remove(photo: VehiclePhoto) {
+    startTransition(async () => {
+      const result = await deleteJobPhoto(photo.id);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      setViewing(null);
+      toast.success("Photo deleted");
+      router.refresh();
+    });
+  }
+
+  return (
+    <div className="space-y-4">
+      {photos.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          No photos on this job card. Four at drop-off —{" "}
+          {SUGGESTED_ANGLES.join(", ").toLowerCase()} — is what settles an
+          argument about a mark nobody remembers making.
+        </p>
+      ) : (
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {photos.map((photo) => (
+            <li key={photo.id}>
+              <button
+                type="button"
+                onClick={() => setViewing(photo)}
+                className="block w-full overflow-hidden rounded-lg border text-left transition-colors hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                {/* Not next/image: these are private blobs served from a
+                    route the optimiser cannot reach, and a 1600px JPEG is
+                    already the right size. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={photo.url}
+                  alt={photo.caption ?? `${PHOTO_KIND_LABEL[photo.kind]} photo`}
+                  loading="lazy"
+                  className="aspect-4/3 w-full bg-muted object-cover"
+                />
+                <span className="block px-2 py-1.5 text-[11px] text-muted-foreground">
+                  {PHOTO_KIND_LABEL[photo.kind]}
+                  {photo.bytes ? ` · ${formatBytes(photo.bytes)}` : ""}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <label htmlFor="photo-kind" className="sr-only">
+          What these photos are of
+        </label>
+        <select
+          id="photo-kind"
+          value={kind}
+          onChange={(e) => setKind(e.target.value as PhotoKind)}
+          className="h-10 rounded-lg border border-input bg-background px-3 text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          {(Object.keys(PHOTO_KIND_LABEL) as PhotoKind[]).map((k) => (
+            <option key={k} value={k}>
+              {PHOTO_KIND_LABEL[k]}
+            </option>
+          ))}
+        </select>
+
+        <input
+          ref={inputRef}
+          id="photo-input"
+          type="file"
+          accept="image/*"
+          // Opens the camera straight away on a phone, which is where this
+          // is used — standing next to the car, not at the desk.
+          capture="environment"
+          multiple
+          className="sr-only"
+          disabled={full || busy !== null}
+          onChange={(e) => void onPick(e.target.files)}
+        />
+
+        <Button
+          type="button"
+          variant="outline"
+          className="h-10"
+          disabled={full || busy !== null}
+          onClick={() => inputRef.current?.click()}
+        >
+          {busy ? (
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Camera className="size-4" aria-hidden="true" />
+          )}
+          {busy ? "Compressing…" : "Add photos"}
+        </Button>
+
+        <span className="text-xs text-muted-foreground">
+          {full
+            ? `${MAX_PHOTOS_PER_JOB} of ${MAX_PHOTOS_PER_JOB} — delete one to add another`
+            : `${photos.length} of ${MAX_PHOTOS_PER_JOB} · resized before sending, so they upload on mobile data`}
+        </span>
+      </div>
+
+      <Dialog open={viewing !== null} onOpenChange={(o) => !o && setViewing(null)}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>
+              {viewing ? PHOTO_KIND_LABEL[viewing.kind] : "Photo"}
+              {viewing?.caption ? ` — ${viewing.caption}` : ""}
+            </DialogTitle>
+          </DialogHeader>
+
+          {viewing ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={viewing.url}
+                alt={viewing.caption ?? "Vehicle photo"}
+                className="max-h-[70vh] w-full rounded-lg object-contain"
+              />
+              {canDelete ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="self-start text-destructive"
+                  disabled={pending}
+                  onClick={() => remove(viewing)}
+                >
+                  <Trash2 className="size-4" aria-hidden="true" />
+                  Delete this photo
+                </Button>
+              ) : null}
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

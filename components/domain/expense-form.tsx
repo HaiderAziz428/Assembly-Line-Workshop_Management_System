@@ -9,15 +9,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createExpense, updateExpense } from "@/lib/actions/expenses";
-import { EXPENSE_CATEGORIES, type Expense } from "@/lib/db/schema";
-import { EXPENSE_CATEGORY_LABEL } from "@/lib/expenses";
+import type { Expense } from "@/lib/db/schema";
+import type { ExpenseCategoryOption } from "@/lib/settings";
 
 export function ExpenseForm({
   expense,
   defaultSpentOn,
+  categories,
 }: {
   expense?: Expense;
   defaultSpentOn: string;
+  /** From Settings, so a category the workshop added is offered here. */
+  categories: ExpenseCategoryOption[];
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -54,18 +57,18 @@ export function ExpenseForm({
             id="category"
             name="category"
             required
-            defaultValue={expense?.category ?? "misc"}
-            className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
+            defaultValue={expense?.category ?? categories[0]?.slug}
+            className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            {EXPENSE_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {EXPENSE_CATEGORY_LABEL[c]}
+            {categories.map((c) => (
+              <option key={c.slug} value={c.slug}>
+                {c.label}
               </option>
             ))}
           </select>
-          {/* The list is fixed on purpose — free text becomes "Rent", "rent"
-              and "RENT " within a month and the report stops meaning
-              anything. */}
+          {/* A curated list rather than a free-text box: typed by hand it
+              becomes "Rent", "rent" and "RENT " within a month and the
+              report stops meaning anything. Edit the list in Settings. */}
           <p className="text-xs text-muted-foreground">
             Parts bought for a job are not expenses — they are already costed
             on the job card.

@@ -86,7 +86,7 @@ export function StockItemForm({ item }: { item?: StockItemFormValues }) {
             id="category"
             name="category"
             defaultValue={item?.category ?? ""}
-            className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
+            className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <option value="">Not set</option>
             {STOCK_CATEGORIES.map((c) => (
@@ -103,7 +103,7 @@ export function StockItemForm({ item }: { item?: StockItemFormValues }) {
             id="unit"
             name="unit"
             defaultValue={item?.unit ?? "pc"}
-            className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
+            className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             {STOCK_UNITS.map((u) => (
               <option key={u} value={u}>

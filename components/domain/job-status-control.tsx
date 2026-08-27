@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { ReminderConfirmDialog } from "@/components/domain/reminder-confirm-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,6 +17,10 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { changeJobStatus } from "@/lib/actions/jobs";
+import {
+  suggestRemindersForJob,
+  type SuggestedReminder,
+} from "@/lib/actions/reminders";
 import type { JobStatus } from "@/lib/db/schema";
 import { nextStatuses, STATUS_LABEL, STATUS_TONE } from "@/lib/jobs";
 import { cn } from "@/lib/utils";
@@ -35,6 +40,12 @@ export function JobStatusControl({
   const [cancelOpen, setCancelOpen] = useState(params.get("cancel") === "1");
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState<string | null>(null);
+  /*
+   * Delivering a car is the moment the next visit gets booked or lost, so
+   * the suggestions are offered right here rather than left for somebody
+   * to go and find. Empty means no rule matched — no dialog, no friction.
+   */
+  const [suggestions, setSuggestions] = useState<SuggestedReminder[]>([]);
 
   const moves = nextStatuses(status);
 
@@ -54,6 +65,12 @@ export function JobStatusControl({
       setCancelOpen(false);
       toast.success(`Moved to ${STATUS_LABEL[to]}`);
       router.refresh();
+
+      if (to === "delivered") {
+        // After the move, not before: the reminders are dated from the
+        // delivery, and a failed transition should suggest nothing.
+        setSuggestions(await suggestRemindersForJob(jobId));
+      }
     });
   }
 
@@ -93,6 +110,20 @@ export function JobStatusControl({
         >
           Cancel job
         </Button>
+      ) : null}
+
+      {/* Mounted only once there are suggestions: the dialog seeds its
+          editable rows from this prop on first render, so a component that
+          mounted empty would stay empty. */}
+      {suggestions.length > 0 ? (
+        <ReminderConfirmDialog
+          jobCardId={jobId}
+          suggestions={suggestions}
+          open
+          onOpenChange={(next) => {
+            if (!next) setSuggestions([]);
+          }}
+        />
       ) : null}
 
       <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>

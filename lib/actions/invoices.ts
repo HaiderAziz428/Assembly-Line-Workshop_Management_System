@@ -4,8 +4,10 @@ import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm"
 import { revalidatePath } from "next/cache";
 
 import type { ActionResult } from "@/lib/actions/customers";
-import { getCurrentUser } from "@/lib/auth-guard";
+import { DESTRUCTIVE_ROLES, getCurrentUser, requireUser } from "@/lib/auth-guard";
+import { dateRangeSchema, invoiceFilterSchema } from "@/lib/validation/queries";
 import { db } from "@/lib/db";
+import { getSettings } from "@/lib/settings-db";
 import {
   customers,
   invoice_lines,
@@ -136,6 +138,8 @@ export async function createInvoiceFromJob(
   });
 
   const year = new Date().getFullYear();
+  // The document-number prefix is a setting; existing invoices keep theirs.
+  const { invoicePrefix } = await getSettings();
   const vehicleDesc = [job.vehicle.make, job.vehicle.model, job.vehicle.year]
     .filter(Boolean)
     .join(" ");
@@ -145,7 +149,11 @@ export async function createInvoiceFromJob(
       const seqRow = await tx.execute<{ v: string }>(
         sql`select nextval('invoice_no_seq') as v`,
       );
-      const invoiceNo = formatInvoiceNo(year, Number(seqRow[0]?.v ?? 0));
+      const invoiceNo = formatInvoiceNo(
+        year,
+        Number(seqRow[0]?.v ?? 0),
+        invoicePrefix,
+      );
 
       const [invoice] = await tx
         .insert(invoices)
@@ -211,7 +219,7 @@ export async function createInvoiceFromJob(
 export async function voidInvoice(
   formData: FormData,
 ): Promise<InvoiceActionResult> {
-  await getCurrentUser();
+  await requireUser(DESTRUCTIVE_ROLES);
 
   const parsed = voidInvoiceSchema.safeParse({
     invoiceId: value(formData, "invoiceId"),
@@ -401,17 +409,18 @@ export async function listInvoices(filter?: {
   to?: Date;
 }): Promise<InvoiceSummary[]> {
   await getCurrentUser();
+  const f = invoiceFilterSchema.parse(filter);
 
   const where = [];
-  if (filter?.status === "outstanding") {
+  if (f?.status === "outstanding") {
     where.push(inArray(invoices.status, ["unpaid", "partial"]));
-  } else if (filter?.status) {
-    where.push(eq(invoices.status, filter.status));
+  } else if (f?.status) {
+    where.push(eq(invoices.status, f.status));
   }
   // gte/lte run the Date through the column type mapper; a raw sql``
   // fragment does not, and postgres-js then rejects the Date outright.
-  if (filter?.from) where.push(gte(invoices.issuedAt, filter.from));
-  if (filter?.to) where.push(lte(invoices.issuedAt, filter.to));
+  if (f?.from) where.push(gte(invoices.issuedAt, f.from));
+  if (f?.to) where.push(lte(invoices.issuedAt, f.to));
 
   const rows = await db
     .select(summarySelect)
@@ -478,6 +487,7 @@ async function loadInvoice(condition: ReturnType<typeof eq>) {
 /** Header figures for the receivables screen. */
 export async function getReceivables(range?: { from: Date; to: Date }) {
   await getCurrentUser();
+  const window = range ? dateRangeSchema.parse(range) : undefined;
 
   const [outstanding] = await db
     .select({
@@ -488,7 +498,7 @@ export async function getReceivables(range?: { from: Date; to: Date }) {
     .from(invoices)
     .where(inArray(invoices.status, ["unpaid", "partial"]));
 
-  const collected = range
+  const collected = window
     ? await db
         .select({
           totalPaisa: sql<number>`coalesce(sum(${payments.amountPaisa}), 0)::bigint`,
@@ -498,20 +508,20 @@ export async function getReceivables(range?: { from: Date; to: Date }) {
         .where(
           and(
             isNull(invoices.voidedAt),
-            gte(payments.receivedAt, range.from),
-            lte(payments.receivedAt, range.to),
+            gte(payments.receivedAt, window.from),
+            lte(payments.receivedAt, window.to),
           ),
         )
     : [];
 
-  const issued = range
+  const issued = window
     ? await db
         .select({ count: sql<number>`count(*)::int` })
         .from(invoices)
         .where(
           and(
-            gte(invoices.issuedAt, range.from),
-            lte(invoices.issuedAt, range.to),
+            gte(invoices.issuedAt, window.from),
+            lte(invoices.issuedAt, window.to),
           ),
         )
     : [];

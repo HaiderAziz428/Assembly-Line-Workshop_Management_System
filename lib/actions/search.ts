@@ -3,6 +3,7 @@
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 
 import { getCurrentUser } from "@/lib/auth-guard";
+import { queryTextSchema } from "@/lib/validation/queries";
 import { db } from "@/lib/db";
 import { customers, vehicles } from "@/lib/db/schema";
 import {
@@ -60,7 +61,7 @@ const LIMIT = 20;
 export async function search(query: string): Promise<SearchResults> {
   await getCurrentUser();
 
-  const q = classifyQuery(query ?? "");
+  const q = classifyQuery(queryTextSchema.parse(query));
   if (q.raw.length < MIN_QUERY_LENGTH) return EMPTY(q.raw);
 
   const wantsPhone = q.kinds.includes("phone");

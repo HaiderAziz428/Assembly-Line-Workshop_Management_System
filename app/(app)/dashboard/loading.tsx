@@ -1,0 +1,5 @@
+import { CardsSkeleton } from "@/components/domain/list-skeleton";
+
+export default function Loading() {
+  return <CardsSkeleton />;
+}

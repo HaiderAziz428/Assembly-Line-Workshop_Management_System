@@ -6,8 +6,7 @@ import { PageHeader } from "@/components/domain/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { listExpenses } from "@/lib/actions/expenses";
-import { EXPENSE_CATEGORIES, type ExpenseCategory } from "@/lib/db/schema";
-import { EXPENSE_CATEGORY_LABEL, EXPENSE_CATEGORY_TONE } from "@/lib/expenses";
+import { expenseCategoryTone } from "@/lib/expenses";
 import { formatPKR } from "@/lib/money";
 import {
   addMonths,
@@ -17,6 +16,8 @@ import {
   startOfMonth,
   todayPK,
 } from "@/lib/periods";
+import { categoryLabel } from "@/lib/settings";
+import { getSettings } from "@/lib/settings-db";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Expenses" };
@@ -42,10 +43,14 @@ export default async function ExpensesPage({
   const from = startOfMonth(anchor);
   const to = endOfMonth(anchor);
 
+  const settings = await getSettings();
+
+  // Only a category Settings currently offers may filter the list; anything
+  // else in the query string is ignored rather than returning nothing.
   const active =
     typeof category === "string" &&
-    (EXPENSE_CATEGORIES as readonly string[]).includes(category)
-      ? (category as ExpenseCategory)
+    settings.expenseCategories.some((c) => c.slug === category)
+      ? category
       : undefined;
 
   const { rows, totalPaisa, byCategory } = await listExpenses({
@@ -53,6 +58,9 @@ export default async function ExpensesPage({
     to,
     category: active,
   });
+
+  const label = (slug: string) =>
+    categoryLabel(slug, settings.expenseCategories);
 
   const prev = startOfMonth(addMonths(from, -1));
   const next = startOfMonth(addMonths(from, 1));
@@ -113,7 +121,7 @@ export default async function ExpensesPage({
               href={`/expenses?month=${from}&category=${c.category}`}
               active={active === c.category}
             >
-              {EXPENSE_CATEGORY_LABEL[c.category]} · {formatPKR(c.totalPaisa)}
+              {label(c.category)} · {formatPKR(c.totalPaisa)}
             </Chip>
           ))}
       </div>
@@ -137,10 +145,10 @@ export default async function ExpensesPage({
                   <span
                     className={cn(
                       "rounded px-2 py-0.5 text-[11px] font-medium",
-                      EXPENSE_CATEGORY_TONE[e.category],
+                      expenseCategoryTone(e.category),
                     )}
                   >
-                    {EXPENSE_CATEGORY_LABEL[e.category]}
+                    {label(e.category)}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-sm">
                     {e.description}
