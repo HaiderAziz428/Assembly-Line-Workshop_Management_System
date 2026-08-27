@@ -2,11 +2,12 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /**
-   * The PDF renderer reads bundled font files from disk at request time, so
-   * the tracing has to know about them or Vercel will not upload them.
+   * The PDF renderer reads the bundled fonts and the logo from disk at
+   * request time, so the tracing has to know about them or Vercel will not
+   * upload them.
    */
   outputFileTracingIncludes: {
-    "/api/invoice/[token]/pdf": ["./assets/fonts/**"],
+    "/api/invoice/[token]/pdf": ["./assets/**"],
   },
 
   async headers() {

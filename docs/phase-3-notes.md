@@ -60,6 +60,26 @@ balance, so two people at two screens cannot both be told there is room.
 
 `@react-pdf/renderer` at `/api/invoice/[token]/pdf`, Node runtime.
 
+**The layout copies the workshop's printed invoice pad** (`INVOICE.jpeg`),
+not a generic template: gear mark with the stacked gold wordmark and AUTO
+REPAIR at the top left, INVOICE on a gold bar at the right, a two-column
+INVOICE TO / INVOICE NO. block, one black-headed DESCRIPTION / AMOUNT table
+with a full-height vertical rule, TOTAL in a bordered box, then the bank
+details and address pinned to the foot.
+
+The pad has no Qty or Rate columns, so a quantity other than one folds into
+the description (`Spacer  × 2`) rather than getting a column of its own.
+
+Two additions the pad cannot have, because it is a cash-on-delivery book and
+this system takes instalments: a **Paid** line and a gold **BALANCE** row
+appear inside the total box only once a payment exists, and a settled
+invoice reads PAID IN FULL. Bank details come from the pad verbatim — a
+wrong digit there is money that never arrives, so they live in
+`lib/workshop.ts` rather than being retyped per document.
+
+- The **logo is passed to the renderer as bytes**, not a path. An absolute
+  Windows path reads as a URL and the image silently does not appear — no
+  error, just a blank space where the mark should be.
 - **Roboto is bundled** in `assets/fonts/` and registered by absolute path.
   A system font would render differently on Vercel than locally and nobody
   would notice until a customer's copy looked wrong. `next.config.ts` traces

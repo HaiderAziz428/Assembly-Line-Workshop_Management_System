@@ -36,8 +36,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
 export const PRIMARY_NAV_ITEMS = NAV_ITEMS.filter((i) => i.primary);
 export const SECONDARY_NAV_ITEMS = NAV_ITEMS.filter((i) => !i.primary);
 
-export const WORKSHOP_NAME = "Assembly Line";
-export const WORKSHOP_TAGLINE = "Car Workshop — Multan";
-/** As printed on the standee. */
-export const WORKSHOP_LOCATION = "Multan Public School Road, 5 Marla Scheme, Multan";
-export const WORKSHOP_PHONE = "0322 4188020";
+/**
+ * The workshop's identity lives in lib/workshop.ts alongside its bank
+ * details; re-exported here because the shell has always imported it from
+ * this module.
+ */
+export {
+  WORKSHOP_LOCATION,
+  WORKSHOP_NAME,
+  WORKSHOP_PHONE,
+  WORKSHOP_TAGLINE,
+} from "@/lib/workshop";
