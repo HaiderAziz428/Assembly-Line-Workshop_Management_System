@@ -12,7 +12,12 @@ import { authConfig } from "@/lib/auth.config";
  */
 const { auth } = NextAuth(authConfig);
 
-const PUBLIC_PATHS = ["/login"];
+/**
+ * `/api/invoice/<token>` is deliberately public: the customer opens it on
+ * their phone weeks later, and they have no login. The token is the only
+ * credential, which is why it is 32 random characters.
+ */
+const PUBLIC_PATHS = ["/login", "/api/invoice/"];
 
 export default auth((req) => {
   const { pathname } = req.nextUrl;
@@ -25,7 +30,10 @@ export default auth((req) => {
     return Response.redirect(url);
   }
 
-  if (isSignedIn && isPublic) {
+  // Only the login page bounces a signed-in user away. The public invoice
+  // link must keep working for staff too — they open it to check what the
+  // customer is looking at.
+  if (isSignedIn && pathname.startsWith("/login")) {
     return Response.redirect(new URL("/dashboard", req.nextUrl.origin));
   }
 

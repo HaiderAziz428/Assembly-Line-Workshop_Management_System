@@ -43,6 +43,20 @@
       "when": 1787851892620,
       "tag": "0005_job_no_sequence",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1787855691177,
+      "tag": "0006_invoices",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1787855694111,
+      "tag": "0007_invoice_immutability",
+      "breakpoints": true
     }
   ]
 }

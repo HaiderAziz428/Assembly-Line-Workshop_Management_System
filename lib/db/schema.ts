@@ -359,3 +359,188 @@ export const jobItemsRelations = relations(job_items, ({ one }) => ({
     references: [job_cards.id],
   }),
 }));
+
+/* ── invoices (Phase 3) ──────────────────────────────────────────────── */
+
+export const INVOICE_STATUSES = ["unpaid", "partial", "paid", "void"] as const;
+export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
+
+/**
+ * An invoice is a document the customer holds. Everything on it is a
+ * snapshot — copied, not joined — so that changing a phone number or editing
+ * the job card next month cannot alter what was handed over today.
+ *
+ * Nothing here is ever edited or deleted. Issue, or void with a reason.
+ */
+export const invoices = pgTable(
+  "invoices",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    /** INV-2026-0001, from invoice_no_seq. Gaps are correct; reuse is not. */
+    invoiceNo: text("invoice_no").notNull(),
+    /** One invoice per job card. A second needs the first voided. */
+    jobCardId: uuid("job_card_id")
+      .notNull()
+      .references(() => job_cards.id),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id),
+    vehicleId: uuid("vehicle_id")
+      .notNull()
+      .references(() => vehicles.id),
+
+    // Snapshots. The foreign keys above are for navigation; these are truth.
+    customerName: text("customer_name").notNull(),
+    customerPhone: text("customer_phone").notNull(),
+    vehicleReg: text("vehicle_reg").notNull(),
+    vehicleDesc: text("vehicle_desc").notNull(),
+    odometerKm: integer("odometer_km"),
+
+    issuedAt: timestamp("issued_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    subtotalPaisa: bigint("subtotal_paisa", { mode: "number" }).notNull(),
+    discountPaisa: bigint("discount_paisa", { mode: "number" })
+      .notNull()
+      .default(0),
+    taxPaisa: bigint("tax_paisa", { mode: "number" }).notNull().default(0),
+    totalPaisa: bigint("total_paisa", { mode: "number" }).notNull(),
+
+    /** Derived from payments, never typed by a user. */
+    status: text("status").$type<InvoiceStatus>().notNull().default("unpaid"),
+    voidReason: text("void_reason"),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+
+    /** 32 url-safe random chars. The only credential on the public link. */
+    publicToken: text("public_token").notNull(),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("invoices_invoice_no_unique").on(table.invoiceNo),
+    uniqueIndex("invoices_job_card_unique").on(table.jobCardId),
+    uniqueIndex("invoices_public_token_unique").on(table.publicToken),
+    index("invoices_customer_issued_idx").on(
+      table.customerId,
+      table.issuedAt.desc(),
+    ),
+    index("invoices_issued_idx").on(table.issuedAt.desc()),
+  ],
+);
+
+export type Invoice = typeof invoices.$inferSelect;
+export type NewInvoice = typeof invoices.$inferInsert;
+
+/**
+ * Copied from job_items at issue, never referenced. Editing the job card
+ * afterwards must not alter a document the customer already has.
+ */
+export const invoice_lines = pgTable(
+  "invoice_lines",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .references(() => invoices.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<ItemKind>().notNull(),
+    description: text("description").notNull(),
+    qty: numeric("qty", { precision: 10, scale: 2 }).notNull(),
+    unitPricePaisa: bigint("unit_price_paisa", { mode: "number" }).notNull(),
+    discountPaisa: bigint("discount_paisa", { mode: "number" })
+      .notNull()
+      .default(0),
+    lineTotalPaisa: bigint("line_total_paisa", { mode: "number" }).notNull(),
+    sortOrder: integer("sort_order").notNull(),
+  },
+  (table) => [index("invoice_lines_invoice_idx").on(table.invoiceId)],
+);
+
+export type InvoiceLine = typeof invoice_lines.$inferSelect;
+export type NewInvoiceLine = typeof invoice_lines.$inferInsert;
+
+/* ── payments (Phase 3) ──────────────────────────────────────────────── */
+
+export const PAYMENT_METHODS = [
+  "cash",
+  "bank",
+  "easypaisa",
+  "jazzcash",
+  "card",
+  "other",
+] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+/**
+ * Append-only. A mistaken payment is corrected by voiding the invoice and
+ * reissuing, never by editing the row — this table is the only proof of what
+ * was actually collected.
+ */
+export const payments = pgTable(
+  "payments",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .references(() => invoices.id),
+    amountPaisa: bigint("amount_paisa", { mode: "number" }).notNull(),
+    method: text("method").$type<PaymentMethod>().notNull(),
+    receivedAt: timestamp("received_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    /** Transaction id, cheque number. */
+    reference: text("reference"),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("payments_invoice_idx").on(table.invoiceId),
+    index("payments_received_idx").on(table.receivedAt.desc()),
+  ],
+);
+
+export type Payment = typeof payments.$inferSelect;
+export type NewPayment = typeof payments.$inferInsert;
+
+export const invoicesRelations = relations(invoices, ({ one, many }) => ({
+  jobCard: one(job_cards, {
+    fields: [invoices.jobCardId],
+    references: [job_cards.id],
+  }),
+  customer: one(customers, {
+    fields: [invoices.customerId],
+    references: [customers.id],
+  }),
+  vehicle: one(vehicles, {
+    fields: [invoices.vehicleId],
+    references: [vehicles.id],
+  }),
+  lines: many(invoice_lines),
+  payments: many(payments),
+}));
+
+export const invoiceLinesRelations = relations(invoice_lines, ({ one }) => ({
+  invoice: one(invoices, {
+    fields: [invoice_lines.invoiceId],
+    references: [invoices.id],
+  }),
+}));
+
+export const paymentsRelations = relations(payments, ({ one }) => ({
+  invoice: one(invoices, {
+    fields: [payments.invoiceId],
+    references: [invoices.id],
+  }),
+}));

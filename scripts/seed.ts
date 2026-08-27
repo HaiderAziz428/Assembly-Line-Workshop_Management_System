@@ -9,15 +9,25 @@ import postgres from "postgres";
 
 import {
   customers,
+  invoice_lines,
+  invoices,
   job_cards,
   job_items,
+  payments,
   users,
   vehicleOwnerHistory,
   vehicles,
   type FuelType,
   type JobStatus,
+  type PaymentMethod,
 } from "@/lib/db/schema";
 import { loadSeedEnv } from "@/lib/env.seed";
+import {
+  deriveStatus,
+  formatInvoiceNo,
+  generatePublicToken,
+  invoiceTotals,
+} from "@/lib/invoices";
 import { formatJobNo, lineTotalPaisa } from "@/lib/jobs";
 import { toPaisa } from "@/lib/money";
 import { normalisePhone, normaliseReg } from "@/lib/phone";
@@ -221,16 +231,31 @@ async function main() {
 
     /* 2. reset demo data if asked */
     if (reset) {
-      // Children first — job cards reference vehicles, so deleting vehicles
-      // while any job card exists trips the foreign key.
+      /*
+       * Children first — job cards reference vehicles, invoices reference
+       * job cards, so deleting a parent while a child exists trips the
+       * foreign key.
+       *
+       * Payments are append-only by database trigger, which is exactly the
+       * guarantee Phase 3 depends on. Clearing demo data is the one place
+       * that has to step around it, briefly and explicitly.
+       */
+      await db.execute(sql`alter table payments disable trigger user`);
+      await db.delete(payments);
+      await db.execute(sql`alter table payments enable trigger user`);
+
+      await db.delete(invoice_lines);
+      await db.delete(invoices);
       await db.delete(job_items);
       await db.delete(job_cards);
       await db.delete(vehicleOwnerHistory);
       await db.delete(vehicles);
       await db.delete(customers);
-      // Job numbers restart with the data they belong to.
+
+      // Document numbers restart with the data they belong to.
       await db.execute(sql`alter sequence job_no_seq restart with 1`);
-      console.log("Cleared existing customers, vehicles and job cards");
+      await db.execute(sql`alter sequence invoice_no_seq restart with 1`);
+      console.log("Cleared customers, vehicles, job cards and invoices");
     }
 
     const counted = await db
@@ -549,6 +574,153 @@ async function main() {
       }
 
       console.log(`Created ${plan.length} job cards with line items`);
+    }
+
+    /* 9. invoices against delivered work, in every payment state */
+    {
+      const invoiceable = await db
+        .select({
+          id: job_cards.id,
+          customerId: job_cards.customerId,
+          vehicleId: job_cards.vehicleId,
+          odometerKm: job_cards.odometerKm,
+          receivedAt: job_cards.receivedAt,
+        })
+        .from(job_cards)
+        .where(eq(job_cards.status, "delivered"));
+
+      const year = new Date().getFullYear();
+      const methods: PaymentMethod[] = ["cash", "bank", "easypaisa", "jazzcash"];
+      let issued = 0;
+      let voided = 0;
+
+      for (const [i, job] of invoiceable.entries()) {
+        const items = await db
+          .select()
+          .from(job_items)
+          .where(eq(job_items.jobCardId, job.id));
+        if (items.length === 0) continue;
+
+        const [cust] = await db
+          .select({ name: customers.name, phone: customers.phone })
+          .from(customers)
+          .where(eq(customers.id, job.customerId));
+        const [veh] = await db
+          .select({
+            registration: vehicles.registration,
+            make: vehicles.make,
+            model: vehicles.model,
+            year: vehicles.year,
+          })
+          .from(vehicles)
+          .where(eq(vehicles.id, job.vehicleId));
+        if (!cust || !veh) continue;
+
+        // A discount on roughly one invoice in four, as happens.
+        const discountPaisa = rnd() < 0.25 ? toPaisa(intBetween(2, 8) * 100) : 0;
+        const totals = invoiceTotals({
+          lineTotalsPaisa: items.map((it) => it.lineTotalPaisa),
+          discountPaisa,
+        });
+
+        const seqRow = await db.execute<{ v: string }>(
+          sql`select nextval('invoice_no_seq') as v`,
+        );
+
+        // Invoiced a day after the car went out.
+        const issuedAt = new Date(job.receivedAt.getTime() + 36 * 3600000);
+
+        const [inv] = await db
+          .insert(invoices)
+          .values({
+            invoiceNo: formatInvoiceNo(year, Number(seqRow[0]?.v ?? 1)),
+            jobCardId: job.id,
+            customerId: job.customerId,
+            vehicleId: job.vehicleId,
+            customerName: cust.name,
+            customerPhone: cust.phone,
+            vehicleReg: veh.registration,
+            vehicleDesc: [veh.make, veh.model, veh.year].filter(Boolean).join(" "),
+            odometerKm: job.odometerKm,
+            issuedAt,
+            subtotalPaisa: totals.subtotalPaisa,
+            discountPaisa: totals.discountPaisa,
+            taxPaisa: totals.taxPaisa,
+            totalPaisa: totals.totalPaisa,
+            status: "unpaid",
+            publicToken: generatePublicToken(),
+          })
+          .returning({ id: invoices.id });
+
+        if (!inv) continue;
+        issued++;
+
+        await db.insert(invoice_lines).values(
+          items.map((it, n) => ({
+            invoiceId: inv.id,
+            kind: it.kind,
+            description: it.description,
+            qty: it.qty,
+            unitPricePaisa: it.unitPricePaisa,
+            discountPaisa: it.discountPaisa,
+            lineTotalPaisa: it.lineTotalPaisa,
+            sortOrder: it.sortOrder ?? n,
+          })),
+        );
+
+        // One invoice in ten is voided, so the receivables list has to prove
+        // it excludes them.
+        if (i % 10 === 7) {
+          await db
+            .update(invoices)
+            .set({
+              voidedAt: new Date(issuedAt.getTime() + 86400000),
+              voidReason: "Wrong vehicle on the job card — reissued",
+              status: "void",
+            })
+            .where(eq(invoices.id, inv.id));
+          voided++;
+          continue;
+        }
+
+        // Spread across paid in full, part paid, and untouched.
+        const roll = i % 5;
+        let paidPaisa = 0;
+
+        if (roll === 0 || roll === 1 || roll === 2) {
+          await db.insert(payments).values({
+            invoiceId: inv.id,
+            amountPaisa: totals.totalPaisa,
+            method: pick(methods),
+            receivedAt: new Date(issuedAt.getTime() + 3600000),
+          });
+          paidPaisa = totals.totalPaisa;
+        } else if (roll === 3 && totals.totalPaisa > 200000) {
+          // A part payment, rounded to whole hundreds like real cash.
+          const part = Math.min(
+            totals.totalPaisa - 10000,
+            toPaisa(Math.round(totals.totalPaisa / 100 / 2 / 100) * 100),
+          );
+          if (part > 0) {
+            await db.insert(payments).values({
+              invoiceId: inv.id,
+              amountPaisa: part,
+              method: pick(methods),
+              receivedAt: new Date(issuedAt.getTime() + 7200000),
+            });
+            paidPaisa = part;
+          }
+        }
+
+        await db
+          .update(invoices)
+          .set({
+            status: deriveStatus({ totalPaisa: totals.totalPaisa, paidPaisa }),
+          })
+          .where(eq(invoices.id, inv.id));
+      }
+
+      console.log(`Issued ${issued} invoices (${voided} voided)`);
     }
 
     console.log("\nDemo anchors for testing:");

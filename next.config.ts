@@ -1,7 +1,27 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  /**
+   * The PDF renderer reads bundled font files from disk at request time, so
+   * the tracing has to know about them or Vercel will not upload them.
+   */
+  outputFileTracingIncludes: {
+    "/api/invoice/[token]/pdf": ["./assets/fonts/**"],
+  },
+
+  async headers() {
+    return [
+      {
+        // The public invoice URL is a bearer credential. It must never end
+        // up in a search index.
+        source: "/api/invoice/:path*",
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

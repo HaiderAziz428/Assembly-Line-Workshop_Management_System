@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/domain/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCustomer } from "@/lib/actions/customers";
+import { getCustomerBalance } from "@/lib/actions/invoices";
 import { formatPK } from "@/lib/dates";
 import { STATUS_LABEL, STATUS_TONE } from "@/lib/jobs";
 import { formatPKR } from "@/lib/money";
@@ -29,6 +30,7 @@ export default async function CustomerPage({
   if (!record) notFound();
 
   const { customer, vehicles, recentJobs } = record;
+  const balance = await getCustomerBalance(customer.id);
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -65,6 +67,39 @@ export default async function CustomerPage({
       </div>
 
       <div className="space-y-6">
+        {/* Three unpaid invoices should be obvious the moment the record
+            opens — that is the whole reason to look someone up. */}
+        {balance.outstandingPaisa > 0 ? (
+          <Card className="border-destructive/40 bg-destructive/5">
+            <CardContent>
+              <p className="text-xs text-muted-foreground">Outstanding balance</p>
+              <p className="text-3xl font-semibold text-destructive tabular-nums">
+                {formatPKR(balance.outstandingPaisa)}
+              </p>
+              <ul className="mt-3 space-y-1 text-sm">
+                {balance.unpaid.map((inv) => (
+                  <li key={inv.id}>
+                    <Link
+                      href={`/invoices/${inv.id}`}
+                      className="flex flex-wrap items-center gap-x-3 underline-offset-4 hover:underline"
+                    >
+                      <span className="font-mono text-xs text-muted-foreground">
+                        {inv.invoiceNo}
+                      </span>
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {formatPK(inv.issuedAt)}
+                      </span>
+                      <span className="tabular-nums">
+                        {formatPKR(inv.totalPaisa - inv.paidPaisa)} due
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        ) : null}
+
         <Card>
           <CardHeader>
             <CardTitle className="text-sm font-medium text-muted-foreground">

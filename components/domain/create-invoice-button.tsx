@@ -1,0 +1,178 @@
+"use client";
+
+import { Receipt } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { createInvoiceFromJob } from "@/lib/actions/invoices";
+import type { JobItem } from "@/lib/db/schema";
+import { invoiceTotals } from "@/lib/invoices";
+import { formatPKR, toPaisa } from "@/lib/money";
+
+/**
+ * Issuing is irreversible, so the confirmation shows exactly what is about
+ * to be frozen — the lines and the total — before the button is pressed.
+ */
+export function CreateInvoiceButton({
+  jobCardId,
+  items,
+  defaultTaxPercent = 0,
+}: {
+  jobCardId: string;
+  items: JobItem[];
+  defaultTaxPercent?: number;
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [discount, setDiscount] = useState("");
+  const [taxPercent, setTaxPercent] = useState(String(defaultTaxPercent));
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const preview = (() => {
+    try {
+      return invoiceTotals({
+        lineTotalsPaisa: items.map((i) => i.lineTotalPaisa),
+        discountPaisa: discount.trim() ? toPaisa(discount) : 0,
+        taxPercent: Number(taxPercent) || 0,
+      });
+    } catch {
+      return null;
+    }
+  })();
+
+  function issue() {
+    setError(null);
+    startTransition(async () => {
+      const fd = new FormData();
+      fd.set("jobCardId", jobCardId);
+      if (discount.trim()) fd.set("discount", discount);
+      fd.set("taxPercent", taxPercent || "0");
+
+      const result = await createInvoiceFromJob(fd);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setOpen(false);
+      toast.success(`${result.data.invoiceNo ?? "Invoice"} issued`);
+      router.push(`/invoices/${result.data.id}`);
+    });
+  }
+
+  return (
+    <>
+      <Button size="lg" className="h-11" onClick={() => setOpen(true)}>
+        <Receipt className="size-4" aria-hidden />
+        Create invoice
+      </Button>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Issue an invoice for this job?</DialogTitle>
+            <DialogDescription>
+              These lines and this total are copied onto the invoice and frozen
+              there. Editing the job card afterwards will not change it — a
+              mistake means voiding and reissuing.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="max-h-52 overflow-y-auto rounded-lg border border-border">
+            <table className="w-full text-sm">
+              <tbody className="divide-y divide-border">
+                {items.map((i) => (
+                  <tr key={i.id}>
+                    <td className="px-3 py-1.5">{i.description}</td>
+                    <td className="w-14 px-2 py-1.5 text-right tabular-nums">
+                      {Number(i.qty)}
+                    </td>
+                    <td className="w-24 px-3 py-1.5 text-right tabular-nums">
+                      {formatPKR(i.lineTotalPaisa)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="w-32">
+              <Label htmlFor="inv-discount">Discount (Rs)</Label>
+              <Input
+                id="inv-discount"
+                value={discount}
+                onChange={(e) => setDiscount(e.target.value)}
+                inputMode="decimal"
+                className="mt-1 h-11 text-right tabular-nums"
+                placeholder="0"
+              />
+            </div>
+            <div className="w-28">
+              <Label htmlFor="inv-tax">Tax (%)</Label>
+              <Input
+                id="inv-tax"
+                value={taxPercent}
+                onChange={(e) => setTaxPercent(e.target.value)}
+                inputMode="decimal"
+                className="mt-1 h-11 text-right tabular-nums"
+              />
+            </div>
+          </div>
+
+          {preview ? (
+            <dl className="space-y-1 rounded-lg bg-muted/50 p-3 text-sm">
+              <div className="flex justify-between">
+                <dt className="text-muted-foreground">Subtotal</dt>
+                <dd className="tabular-nums">{formatPKR(preview.subtotalPaisa)}</dd>
+              </div>
+              {preview.discountPaisa > 0 ? (
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Discount</dt>
+                  <dd className="tabular-nums">− {formatPKR(preview.discountPaisa)}</dd>
+                </div>
+              ) : null}
+              {preview.taxPaisa > 0 ? (
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Tax</dt>
+                  <dd className="tabular-nums">{formatPKR(preview.taxPaisa)}</dd>
+                </div>
+              ) : null}
+              <div className="flex justify-between border-t border-border pt-1 text-base font-semibold">
+                <dt>Total</dt>
+                <dd className="tabular-nums">{formatPKR(preview.totalPaisa)}</dd>
+              </div>
+            </dl>
+          ) : null}
+
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+              Not yet
+            </Button>
+            <Button type="button" onClick={issue} disabled={pending}>
+              {pending ? "Issuing…" : "Issue invoice"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

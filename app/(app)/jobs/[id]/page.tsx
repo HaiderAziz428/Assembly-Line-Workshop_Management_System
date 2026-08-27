@@ -4,12 +4,14 @@ import { notFound } from "next/navigation";
 import { AlertTriangle, MessageCircle, Printer, Receipt } from "lucide-react";
 import { Suspense } from "react";
 
+import { CreateInvoiceButton } from "@/components/domain/create-invoice-button";
 import { JobDetailsForm } from "@/components/domain/job-details-form";
 import { JobStatusControl } from "@/components/domain/job-status-control";
 import { LineItemsEditor } from "@/components/domain/line-items-editor";
 import { PageHeader } from "@/components/domain/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { invoiceForJob } from "@/lib/actions/invoices";
 import { getJobCard } from "@/lib/actions/jobs";
 import { formatPK } from "@/lib/dates";
 import { isOverdue } from "@/lib/jobs";
@@ -29,6 +31,11 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
   if (!record) notFound();
 
   const { job, vehicle, customer, items } = record;
+  const invoice = await invoiceForJob(job.id);
+  // An invoice can be issued once the work is finished and there is
+  // something to charge for.
+  const canInvoice =
+    (job.status === "ready" || job.status === "delivered") && items.length > 0;
   const overdue = isOverdue(job.promisedAt, job.status);
   // Delivered and cancelled cards are a record of what happened, not a
   // working surface.
@@ -51,10 +58,23 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
             <Printer className="size-4" aria-hidden />
             Print job card
           </Button>
-          <Button size="lg" className="h-11" disabled>
-            <Receipt className="size-4" aria-hidden />
-            Create invoice
-          </Button>
+          {invoice && !invoice.voidedAt ? (
+            <Button
+              size="lg"
+              className="h-11"
+              render={<Link href={`/invoices/${invoice.id}`} />}
+            >
+              <Receipt className="size-4" aria-hidden />
+              {invoice.invoiceNo}
+            </Button>
+          ) : canInvoice ? (
+            <CreateInvoiceButton jobCardId={job.id} items={items} />
+          ) : (
+            <Button size="lg" className="h-11" disabled title="Finish the work and add at least one line first">
+              <Receipt className="size-4" aria-hidden />
+              Create invoice
+            </Button>
+          )}
         </div>
       </div>
 
