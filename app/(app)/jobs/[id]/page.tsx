@@ -8,11 +8,13 @@ import { CreateInvoiceButton } from "@/components/domain/create-invoice-button";
 import { JobDetailsForm } from "@/components/domain/job-details-form";
 import { JobStatusControl } from "@/components/domain/job-status-control";
 import { LineItemsEditor } from "@/components/domain/line-items-editor";
+import { MarginPanel } from "@/components/domain/margin-panel";
 import { PageHeader } from "@/components/domain/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { invoiceForJob } from "@/lib/actions/invoices";
 import { getJobCard } from "@/lib/actions/jobs";
+import { getJobMargin } from "@/lib/actions/stock";
 import { formatPK } from "@/lib/dates";
 import { isOverdue } from "@/lib/jobs";
 import { formatPhone, formatReg, toWhatsAppNumber } from "@/lib/phone";
@@ -32,6 +34,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
 
   const { job, vehicle, customer, items } = record;
   const invoice = await invoiceForJob(job.id);
+  const margin = await getJobMargin(job.id);
   // An invoice can be issued once the work is finished and there is
   // something to charge for.
   const canInvoice =
@@ -161,6 +164,15 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
             readOnly={locked}
           />
         </section>
+
+        {items.length > 0 ? (
+          <section>
+            <h2 className="mb-3 font-condensed text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+              Margin
+            </h2>
+            <MarginPanel margin={margin} />
+          </section>
+        ) : null}
 
         <Link
           href={`/vehicles/${vehicle.id}`}

@@ -95,30 +95,78 @@ const baseItem = {
 
 /**
  * A part must declare where it came from; labour must not. The two shapes
- * share a row but not their rules, so the schema is a discriminated union
- * rather than a pile of optional fields.
+ * share a row but not their rules, so this is a discriminated union rather
+ * than a pile of optional fields.
+ *
+ * Labour carries no source and no vendor. `.optional()` matters: zod treats a
+ * missing key differently from a key whose value is undefined, and the form
+ * sends one while a programmatic caller sends the other.
  */
-export const jobItemSchema = z.discriminatedUnion("kind", [
-  z.object({
-    ...baseItem,
-    kind: z.literal(ITEM_KINDS[0]),
-    partSource: z.undefined().or(z.literal("")).transform(() => undefined),
-    vendor: z.undefined().or(z.literal("")).transform(() => undefined),
-  }),
-  z.object({
-    ...baseItem,
-    kind: z.literal(ITEM_KINDS[1]),
-    partSource: z.enum(PART_SOURCES, {
-      error: "Choose Stock or Market",
-    }),
-    vendor: optionalTextSchema,
-  }),
-]);
+const labourItem = z.object({
+  ...baseItem,
+  kind: z.literal(ITEM_KINDS[0]),
+  partSource: z
+    .undefined()
+    .or(z.literal(""))
+    .optional()
+    .transform(() => undefined),
+  vendor: z
+    .undefined()
+    .or(z.literal(""))
+    .optional()
+    .transform(() => undefined),
+});
 
-export const updateJobItemSchema = z.union([
-  jobItemSchema.options[0].extend({ id: uuidSchema }),
-  jobItemSchema.options[1].extend({ id: uuidSchema }),
-]);
+const partItem = z.object({
+  ...baseItem,
+  kind: z.literal(ITEM_KINDS[1]),
+  partSource: z.enum(PART_SOURCES, { error: "Choose Stock or Market" }),
+  vendor: optionalTextSchema,
+});
+
+/**
+ * Phase 4: a market part must say which shop and what was paid.
+ *
+ * Neither can be reconstructed afterwards — nobody remembers in March what a
+ * bearing cost in August — and without a cost the margin silently reads high.
+ * A stock part takes both from the shelf item instead, so this applies only
+ * to `market`.
+ *
+ * Applied after the union rather than to the member, so the object schemas
+ * stay plain objects that `.extend()` still works on.
+ */
+function requireMarketDetails(
+  v: { kind: string; partSource?: string; vendor?: string; costPaisa?: number },
+  ctx: z.RefinementCtx,
+) {
+  if (v.kind !== "part" || v.partSource !== "market") return;
+
+  if (!v.vendor?.trim()) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Which shop was it bought from?",
+      path: ["vendor"],
+    });
+  }
+  if (v.costPaisa === undefined) {
+    ctx.addIssue({
+      code: "custom",
+      message: "What did the part cost?",
+      path: ["costPaisa"],
+    });
+  }
+}
+
+export const jobItemSchema = z
+  .discriminatedUnion("kind", [labourItem, partItem])
+  .superRefine(requireMarketDetails);
+
+export const updateJobItemSchema = z
+  .discriminatedUnion("kind", [
+    labourItem.extend({ id: uuidSchema }),
+    partItem.extend({ id: uuidSchema }),
+  ])
+  .superRefine(requireMarketDetails);
 
 export const reorderSchema = z.object({
   jobCardId: uuidSchema,

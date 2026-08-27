@@ -14,8 +14,10 @@ import {
   suggestVendors,
   updateJobItem,
 } from "@/lib/actions/jobs";
+import { searchStock, type StockRow } from "@/lib/actions/stock";
 import type { ItemKind, JobItem, PartSource } from "@/lib/db/schema";
 import { lineTotalPaisa } from "@/lib/jobs";
+import { shortfallWarning, UNIT_LABEL } from "@/lib/stock";
 import { formatPKR, toPaisa } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +30,11 @@ type Draft = {
   unitPrice: string;
   discount: string;
   cost: string;
+  /** Set only when the part came off the shelf. */
+  stockItemId: string;
+  stockName: string;
+  stockOnHand: number | null;
+  stockUnit: string;
 };
 
 const blank = (kind: ItemKind): Draft => ({
@@ -39,6 +46,10 @@ const blank = (kind: ItemKind): Draft => ({
   unitPrice: "",
   discount: "",
   cost: "",
+  stockItemId: "",
+  stockName: "",
+  stockOnHand: null,
+  stockUnit: "pc",
 });
 
 /**
@@ -306,6 +317,10 @@ function EntryRow({
           unitPrice: String(existing.unitPricePaisa / 100),
           discount: existing.discountPaisa ? String(existing.discountPaisa / 100) : "",
           cost: existing.costPaisa ? String(existing.costPaisa / 100) : "",
+          stockItemId: existing.stockItemId ?? "",
+          stockName: existing.stockItemId ? existing.description : "",
+          stockOnHand: null,
+          stockUnit: "pc",
         }
       : blank(initialKind),
   );
@@ -367,6 +382,10 @@ function EntryRow({
       if (draft.kind === "part") {
         fd.set("partSource", draft.partSource);
         if (draft.vendor.trim()) fd.set("vendor", draft.vendor);
+        // Only a shelf part carries an id; a market part must not.
+        if (draft.partSource === "stock" && draft.stockItemId) {
+          fd.set("stockItemId", draft.stockItemId);
+        }
       }
       if (existing) fd.set("id", existing.id);
 
@@ -404,6 +423,16 @@ function EntryRow({
   }
 
   const isPart = draft.kind === "part";
+
+  // A warning, never a block.
+  const shortfall =
+    draft.partSource === "stock" && draft.stockOnHand !== null
+      ? shortfallWarning(
+          draft.stockName || "this item",
+          draft.stockOnHand,
+          Number(draft.qty) || 0,
+        )
+      : null;
 
   return (
     <tr className={cn("bg-muted/30", pending && "opacity-60")}>
@@ -488,7 +517,17 @@ function EntryRow({
                       key={s}
                       type="button"
                       aria-pressed={draft.partSource === s}
-                      onClick={() => set({ partSource: s })}
+                      onClick={() =>
+                        set({
+                          partSource: s,
+                          // The two branches share nothing: switching clears
+                          // whatever the other one had filled in.
+                          stockItemId: "",
+                          stockName: "",
+                          stockOnHand: null,
+                          vendor: "",
+                        })
+                      }
                       className={cn(
                         "h-10 rounded-lg border px-3 text-xs font-medium capitalize transition-colors",
                         draft.partSource === s
@@ -501,6 +540,39 @@ function EntryRow({
                   ))}
                 </div>
               </div>
+
+              {draft.partSource === "stock" ? (
+                <StockPicker
+                  picked={
+                    draft.stockItemId
+                      ? {
+                          id: draft.stockItemId,
+                          name: draft.stockName,
+                          onHand: draft.stockOnHand,
+                          unit: draft.stockUnit,
+                        }
+                      : null
+                  }
+                  onPick={(row) =>
+                    set({
+                      stockItemId: row.id,
+                      stockName: row.name,
+                      stockOnHand: row.qtyOnHand,
+                      stockUnit: row.unit,
+                      description: row.name,
+                      // Prefilled from the shelf, both still editable.
+                      unitPrice: String(row.salePricePaisa / 100),
+                      cost:
+                        row.lastCostPaisa === null
+                          ? ""
+                          : String(row.lastCostPaisa / 100),
+                    })
+                  }
+                  onClear={() =>
+                    set({ stockItemId: "", stockName: "", stockOnHand: null })
+                  }
+                />
+              ) : null}
 
               {/* Market parts: which shop, and what we paid. Cost matters in
                   Phase 4 but cannot be reconstructed later, so capture it now. */}
@@ -541,6 +613,16 @@ function EntryRow({
             </div>
           ) : null}
 
+          {shortfall ? (
+            <p
+              role="status"
+              className="rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+            >
+              {shortfall} It will still be recorded — the part is already in
+              the mechanic&rsquo;s hand.
+            </p>
+          ) : null}
+
           {error ? (
             <p role="alert" className="text-sm text-destructive">
               {error}
@@ -562,5 +644,107 @@ function EntryRow({
         </div>
       </td>
     </tr>
+  );
+}
+
+/**
+ * Picks a part off the shelf. Selecting one prefills the charge from the
+ * item's sale price and the cost from what it last cost — both stay
+ * editable, because this job's price is not always the list price.
+ */
+function StockPicker({
+  picked,
+  onPick,
+  onClear,
+}: {
+  picked: { id: string; name: string; onHand: number | null; unit: string } | null;
+  onPick: (row: StockRow) => void;
+  onClear: () => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [rows, setRows] = useState<StockRow[]>([]);
+  const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    if (picked) return;
+    const timer = setTimeout(() => {
+      startTransition(async () => setRows(await searchStock(query)));
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [query, picked]);
+
+  if (picked) {
+    return (
+      <div className="min-w-[14rem] flex-1">
+        <label className="mb-1 block text-[11px] text-muted-foreground">
+          From the shelf
+        </label>
+        <div className="flex h-10 items-center gap-2 rounded-lg border border-border bg-muted/40 px-2 text-sm">
+          <span className="min-w-0 flex-1 truncate">{picked.name}</span>
+          {picked.onHand !== null ? (
+            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+              {picked.onHand} {UNIT_LABEL[picked.unit as "pc"] ?? picked.unit}
+            </span>
+          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label="Choose a different item"
+            onClick={onClear}
+          >
+            <X className="size-3.5" aria-hidden />
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-w-[14rem] flex-1">
+      <label
+        htmlFor="stock-search"
+        className="mb-1 block text-[11px] text-muted-foreground"
+      >
+        Shelf item (required)
+      </label>
+      <Input
+        id="stock-search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search the shelf…"
+        className="h-10"
+        autoComplete="off"
+      />
+      {rows.length > 0 ? (
+        <ul className="mt-1 max-h-44 overflow-y-auto rounded-lg border border-border bg-popover">
+          {rows.map((r) => (
+            <li key={r.id}>
+              <button
+                type="button"
+                onClick={() => onPick(r)}
+                className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-sm hover:bg-muted"
+              >
+                <span className="min-w-0 flex-1 truncate">{r.name}</span>
+                <span
+                  className={cn(
+                    "shrink-0 text-xs tabular-nums",
+                    r.qtyOnHand <= 0
+                      ? "text-destructive"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  {r.qtyOnHand} {UNIT_LABEL[r.unit]}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : query.trim().length >= 2 && !pending ? (
+        <p className="mt-1 text-xs text-muted-foreground">
+          Nothing on the shelf matches. Use Market instead, or add it in Stock.
+        </p>
+      ) : null}
+    </div>
   );
 }

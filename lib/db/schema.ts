@@ -275,6 +275,11 @@ export const job_items = pgTable(
     partSource: text("part_source").$type<PartSource>(),
     /** Market parts: which shop it came from. */
     vendor: text("vendor"),
+    /**
+     * Set only for `part_source = 'stock'`. Declared after stock_items in
+     * the file, so the reference is written lazily.
+     */
+    stockItemId: uuid("stock_item_id"),
     qty: numeric("qty", { precision: 10, scale: 2 }).notNull().default("1"),
     /** What the customer is charged, per unit. */
     unitPricePaisa: bigint("unit_price_paisa", { mode: "number" }).notNull(),
@@ -304,6 +309,7 @@ export const job_items = pgTable(
   (table) => [
     index("job_items_job_card_idx").on(table.jobCardId),
     index("job_items_description_idx").on(table.description),
+    index("job_items_stock_item_idx").on(table.stockItemId),
   ],
 );
 
@@ -544,3 +550,128 @@ export const paymentsRelations = relations(payments, ({ one }) => ({
     references: [invoices.id],
   }),
 }));
+
+/* ── stock (Phase 4) ─────────────────────────────────────────────────── */
+
+export const STOCK_CATEGORIES = [
+  "oil",
+  "filter",
+  "plug",
+  "fluid",
+  "consumable",
+  "other",
+] as const;
+export type StockCategory = (typeof STOCK_CATEGORIES)[number];
+
+export const STOCK_UNITS = ["pc", "litre", "set"] as const;
+export type StockUnit = (typeof STOCK_UNITS)[number];
+
+/**
+ * Shelf consumables only — oil, filters, plugs, fluids. A part bought from
+ * the market for one specific job never enters this table; see the note on
+ * `part_source` in job_items.
+ */
+export const stock_items = pgTable(
+  "stock_items",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    name: text("name").notNull(),
+    category: text("category").$type<StockCategory>(),
+    unit: text("unit").$type<StockUnit>().notNull().default("pc"),
+    /**
+     * A cached total. `stock_movements` is the ledger and the source of
+     * truth; this is maintained inside the same transaction as every
+     * movement so the stock screen is one row read rather than an aggregate
+     * over a table that only grows. If the two ever diverge, the ledger is
+     * right — see `npm run stock:verify`.
+     *
+     * Never written directly. Every change goes through a movement, so
+     * "why is the count wrong" always has an answer.
+     */
+    qtyOnHand: numeric("qty_on_hand", { precision: 10, scale: 2 })
+      .notNull()
+      .default("0"),
+    reorderLevel: numeric("reorder_level", { precision: 10, scale: 2 })
+      .notNull()
+      .default("0"),
+    /** Most recent purchase price per unit. */
+    lastCostPaisa: bigint("last_cost_paisa", { mode: "number" }),
+    /** Default charge per unit. */
+    salePricePaisa: bigint("sale_price_paisa", { mode: "number" }).notNull(),
+    notes: text("notes"),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("stock_items_name_idx").on(table.name)],
+);
+
+export type StockItem = typeof stock_items.$inferSelect;
+export type NewStockItem = typeof stock_items.$inferInsert;
+
+export const MOVEMENT_REASONS = [
+  "purchase",
+  "used",
+  "adjustment",
+  "return",
+] as const;
+export type MovementReason = (typeof MOVEMENT_REASONS)[number];
+
+/** The ledger. Append-only in practice: corrections are new movements. */
+export const stock_movements = pgTable(
+  "stock_movements",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    stockItemId: uuid("stock_item_id")
+      .notNull()
+      .references(() => stock_items.id),
+    /** Positive in, negative out. */
+    delta: numeric("delta", { precision: 10, scale: 2 }).notNull(),
+    reason: text("reason").$type<MovementReason>().notNull(),
+    jobCardId: uuid("job_card_id").references(() => job_cards.id),
+    /** Purchases only. */
+    unitCostPaisa: bigint("unit_cost_paisa", { mode: "number" }),
+    vendor: text("vendor"),
+    note: text("note"),
+    createdBy: uuid("created_by").references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("stock_movements_item_created_idx").on(
+      table.stockItemId,
+      table.createdAt.desc(),
+    ),
+    index("stock_movements_job_idx").on(table.jobCardId),
+  ],
+);
+
+export type StockMovement = typeof stock_movements.$inferSelect;
+export type NewStockMovement = typeof stock_movements.$inferInsert;
+
+export const stockItemsRelations = relations(stock_items, ({ many }) => ({
+  movements: many(stock_movements),
+}));
+
+export const stockMovementsRelations = relations(
+  stock_movements,
+  ({ one }) => ({
+    item: one(stock_items, {
+      fields: [stock_movements.stockItemId],
+      references: [stock_items.id],
+    }),
+    jobCard: one(job_cards, {
+      fields: [stock_movements.jobCardId],
+      references: [job_cards.id],
+    }),
+  }),
+);

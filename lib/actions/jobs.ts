@@ -22,6 +22,12 @@ import {
   transitionError,
 } from "@/lib/jobs";
 import {
+  adjustForJobLine,
+  consumeForJob,
+  returnToStock,
+} from "@/lib/stock-ledger";
+import { compensatingDelta } from "@/lib/stock";
+import {
   changeStatusSchema,
   createJobCardSchema,
   jobItemSchema,
@@ -282,50 +288,73 @@ function itemValues(formData: FormData) {
 export async function addJobItem(
   formData: FormData,
 ): Promise<ItemActionResult> {
-  await getCurrentUser();
+  const user = await getCurrentUser();
 
   const parsed = jobItemSchema.safeParse(itemValues(formData));
   if (!parsed.success) return { ok: false, ...issues(parsed.error) };
   const v = parsed.data;
+
+  const stockItemId =
+    v.kind === "part" && v.partSource === "stock"
+      ? (formValue(formData, "stockItemId") ?? null)
+      : null;
 
   const [last] = await db
     .select({ max: sql<number>`coalesce(max(${job_items.sortOrder}), -1)::int` })
     .from(job_items)
     .where(eq(job_items.jobCardId, v.jobCardId));
 
-  const [row] = await db
-    .insert(job_items)
-    .values({
-      jobCardId: v.jobCardId,
-      kind: v.kind,
-      description: v.description,
-      partSource: v.kind === "part" ? v.partSource : null,
-      vendor: v.kind === "part" ? (v.vendor ?? null) : null,
-      qty: String(v.qty),
-      unitPricePaisa: v.unitPricePaisa,
-      costPaisa: v.costPaisa ?? null,
-      discountPaisa: v.discountPaisa ?? 0,
-      // Computed here and stored. The UI never sends this.
-      lineTotalPaisa: lineTotalPaisa({
-        qty: v.qty,
+  // The line and its stock movement land together or not at all.
+  const row = await db.transaction(async (tx) => {
+    const [inserted] = await tx
+      .insert(job_items)
+      .values({
+        jobCardId: v.jobCardId,
+        kind: v.kind,
+        description: v.description,
+        partSource: v.kind === "part" ? v.partSource : null,
+        vendor: v.kind === "part" ? (v.vendor ?? null) : null,
+        stockItemId,
+        qty: String(v.qty),
         unitPricePaisa: v.unitPricePaisa,
+        costPaisa: v.costPaisa ?? null,
         discountPaisa: v.discountPaisa ?? 0,
-      }),
-      sortOrder: (last?.max ?? -1) + 1,
-    })
-    .returning({ id: job_items.id });
+        // Computed here and stored. The UI never sends this.
+        lineTotalPaisa: lineTotalPaisa({
+          qty: v.qty,
+          unitPricePaisa: v.unitPricePaisa,
+          discountPaisa: v.discountPaisa ?? 0,
+        }),
+        sortOrder: (last?.max ?? -1) + 1,
+      })
+      .returning({ id: job_items.id });
+
+    // A market part never touches the shelf — keeping the two sources apart
+    // is the whole point of part_source.
+    if (inserted && stockItemId) {
+      await consumeForJob(tx, {
+        stockItemId,
+        qty: v.qty,
+        jobCardId: v.jobCardId,
+        userId: user.id,
+      });
+    }
+
+    return inserted;
+  });
 
   if (!row) return { ok: false, error: "Could not add that line" };
 
   await touchJob(v.jobCardId);
   revalidatePath(`/jobs/${v.jobCardId}`);
+  revalidatePath("/stock");
   return { ok: true, data: { id: row.id } };
 }
 
 export async function updateJobItem(
   formData: FormData,
 ): Promise<ItemActionResult> {
-  await getCurrentUser();
+  const user = await getCurrentUser();
 
   const parsed = updateJobItemSchema.safeParse({
     ...itemValues(formData),
@@ -334,29 +363,52 @@ export async function updateJobItem(
   if (!parsed.success) return { ok: false, ...issues(parsed.error) };
   const v = parsed.data;
 
-  await db
-    .update(job_items)
-    .set({
-      kind: v.kind,
-      description: v.description,
-      partSource: v.kind === "part" ? v.partSource : null,
-      vendor: v.kind === "part" ? (v.vendor ?? null) : null,
-      qty: String(v.qty),
-      unitPricePaisa: v.unitPricePaisa,
-      costPaisa: v.costPaisa ?? null,
-      discountPaisa: v.discountPaisa ?? 0,
-      // Recomputed and rewritten on every edit.
-      lineTotalPaisa: lineTotalPaisa({
-        qty: v.qty,
+  const [before] = await db
+    .select({ qty: job_items.qty, stockItemId: job_items.stockItemId })
+    .from(job_items)
+    .where(eq(job_items.id, v.id))
+    .limit(1);
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(job_items)
+      .set({
+        kind: v.kind,
+        description: v.description,
+        partSource: v.kind === "part" ? v.partSource : null,
+        vendor: v.kind === "part" ? (v.vendor ?? null) : null,
+        qty: String(v.qty),
         unitPricePaisa: v.unitPricePaisa,
+        costPaisa: v.costPaisa ?? null,
         discountPaisa: v.discountPaisa ?? 0,
-      }),
-      updatedAt: new Date(),
-    })
-    .where(eq(job_items.id, v.id));
+        // Recomputed and rewritten on every edit.
+        lineTotalPaisa: lineTotalPaisa({
+          qty: v.qty,
+          unitPricePaisa: v.unitPricePaisa,
+          discountPaisa: v.discountPaisa ?? 0,
+        }),
+        updatedAt: new Date(),
+      })
+      .where(eq(job_items.id, v.id));
+
+    // Changing a quantity writes the difference; the original movement is
+    // never edited, so the ledger stays a record of what happened.
+    if (before?.stockItemId) {
+      const delta = compensatingDelta(Number(before.qty), v.qty);
+      if (delta !== null) {
+        await adjustForJobLine(tx, {
+          stockItemId: before.stockItemId,
+          delta,
+          jobCardId: v.jobCardId,
+          userId: user.id,
+        });
+      }
+    }
+  });
 
   await touchJob(v.jobCardId);
   revalidatePath(`/jobs/${v.jobCardId}`);
+  revalidatePath("/stock");
   return { ok: true, data: { id: v.id } };
 }
 
@@ -364,12 +416,32 @@ export async function deleteJobItem(
   id: string,
   jobCardId: string,
 ): Promise<ActionResult> {
-  await getCurrentUser();
+  const user = await getCurrentUser();
 
-  await db.delete(job_items).where(eq(job_items.id, id));
+  const [line] = await db
+    .select({ qty: job_items.qty, stockItemId: job_items.stockItemId })
+    .from(job_items)
+    .where(eq(job_items.id, id))
+    .limit(1);
+
+  await db.transaction(async (tx) => {
+    await tx.delete(job_items).where(eq(job_items.id, id));
+
+    // The part goes back on the shelf as its own movement, not by unwinding
+    // the one that took it off.
+    if (line?.stockItemId) {
+      await returnToStock(tx, {
+        stockItemId: line.stockItemId,
+        qty: Number(line.qty),
+        jobCardId,
+        userId: user.id,
+      });
+    }
+  });
 
   await touchJob(jobCardId);
   revalidatePath(`/jobs/${jobCardId}`);
+  revalidatePath("/stock");
   return { ok: true, data: undefined };
 }
 

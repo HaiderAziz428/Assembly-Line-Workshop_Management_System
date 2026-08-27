@@ -14,12 +14,16 @@ import {
   job_cards,
   job_items,
   payments,
+  stock_items,
+  stock_movements,
   users,
   vehicleOwnerHistory,
   vehicles,
   type FuelType,
   type JobStatus,
   type PaymentMethod,
+  type StockCategory,
+  type StockUnit,
 } from "@/lib/db/schema";
 import { loadSeedEnv } from "@/lib/env.seed";
 import {
@@ -122,6 +126,25 @@ const COMPLAINTS = [
   "Clutch slipping on inclines",
   "Overheating in traffic",
   "Steering feels loose",
+];
+
+/** What actually sits on the shelf in a Multan workshop. */
+const SHELF: [string, StockCategory, StockUnit, number, number, number][] = [
+  // name, category, unit, reorder level, cost, sale price
+  ["Engine oil 5W-30 (4L)", "oil", "pc", 4, 5200, 6500],
+  ["Engine oil 20W-50 (4L)", "oil", "pc", 4, 4400, 5600],
+  ["Gear oil (1L)", "oil", "litre", 3, 900, 1300],
+  ["Oil filter — Toyota", "filter", "pc", 6, 600, 850],
+  ["Oil filter — Honda", "filter", "pc", 6, 620, 880],
+  ["Oil filter — Suzuki", "filter", "pc", 6, 520, 750],
+  ["Air filter", "filter", "pc", 4, 900, 1200],
+  ["Cabin filter", "filter", "pc", 3, 1100, 1500],
+  ["Spark plugs (set of 4)", "plug", "set", 3, 2000, 2800],
+  ["Brake fluid DOT-3 (500ml)", "fluid", "pc", 4, 550, 800],
+  ["Radiator coolant (2L)", "fluid", "pc", 3, 1000, 1400],
+  ["Wiper blades pair", "consumable", "set", 2, 1100, 1600],
+  ["Headlight bulb H4", "consumable", "pc", 5, 600, 900],
+  ["Battery terminal", "consumable", "pc", 2, 250, 450],
 ];
 
 /* ── deterministic pseudo-random ─────────────────────────────────────── */
@@ -246,11 +269,13 @@ async function main() {
 
       await db.delete(invoice_lines);
       await db.delete(invoices);
+      await db.delete(stock_movements);
       await db.delete(job_items);
       await db.delete(job_cards);
       await db.delete(vehicleOwnerHistory);
       await db.delete(vehicles);
       await db.delete(customers);
+      await db.delete(stock_items);
 
       // Document numbers restart with the data they belong to.
       await db.execute(sql`alter sequence job_no_seq restart with 1`);
@@ -459,6 +484,44 @@ async function main() {
       );
     }
 
+    /* 7b. the shelf, with an opening purchase for each item */
+    const shelfIds = new Map<string, string>();
+    if (!skipDemo) {
+      for (const [name, category, unit, reorder, cost, sale] of SHELF) {
+        const [row] = await db
+          .insert(stock_items)
+          .values({
+            name,
+            category,
+            unit,
+            reorderLevel: String(reorder),
+            lastCostPaisa: toPaisa(cost),
+            salePricePaisa: toPaisa(sale),
+            qtyOnHand: "0",
+          })
+          .returning({ id: stock_items.id });
+        if (!row) continue;
+        shelfIds.set(name, row.id);
+
+        // Everything on the shelf got there through a purchase; the ledger
+        // is the only way a quantity is allowed to move.
+        const opening = intBetween(reorder, reorder * 4);
+        await db.insert(stock_movements).values({
+          stockItemId: row.id,
+          delta: String(opening),
+          reason: "purchase",
+          unitCostPaisa: toPaisa(cost),
+          vendor: pick(VENDORS),
+          note: "Opening stock",
+        });
+        await db
+          .update(stock_items)
+          .set({ qtyOnHand: String(opening) })
+          .where(eq(stock_items.id, row.id));
+      }
+      console.log(`Created ${shelfIds.size} stock items with opening purchases`);
+    }
+
     /* 8. job cards across the whole lifecycle */
     /*
      * Concentrated on a dozen cars rather than spread one-per-vehicle, so
@@ -549,28 +612,76 @@ async function main() {
           });
         }
 
+        const shelfNames = [...shelfIds.keys()];
+
         for (let n = 0; n < intBetween(0, 3); n++) {
-          const [desc, price, cost] = pick(PARTS);
-          const fromStock = rnd() < 0.45;
-          const unit = toPaisa(price);
-          rows.push({
-            jobCardId: job.id,
-            kind: "part" as const,
-            description: desc,
-            partSource: fromStock ? ("stock" as const) : ("market" as const),
-            // Market parts record the shop and what we paid; that cost
-            // cannot be reconstructed after the fact.
-            vendor: fromStock ? null : pick(VENDORS),
-            costPaisa: fromStock ? null : toPaisa(cost),
-            qty: "1",
-            unitPricePaisa: unit,
-            discountPaisa: 0,
-            lineTotalPaisa: lineTotalPaisa({ qty: 1, unitPricePaisa: unit }),
-            sortOrder: order++,
-          });
+          // Roughly half the parts come off the shelf; the rest are bought
+          // for the job and never enter stock.
+          const fromStock = shelfNames.length > 0 && rnd() < 0.5;
+
+          if (fromStock) {
+            const name = pick(shelfNames);
+            const spec = SHELF.find((x) => x[0] === name)!;
+            rows.push({
+              jobCardId: job.id,
+              kind: "part" as const,
+              description: name,
+              partSource: "stock" as const,
+              stockItemId: shelfIds.get(name)!,
+              vendor: null,
+              costPaisa: toPaisa(spec[4]),
+              qty: "1",
+              unitPricePaisa: toPaisa(spec[5]),
+              discountPaisa: 0,
+              lineTotalPaisa: lineTotalPaisa({
+                qty: 1,
+                unitPricePaisa: toPaisa(spec[5]),
+              }),
+              sortOrder: order++,
+            });
+          } else {
+            const [desc, price, cost] = pick(PARTS);
+            const unit = toPaisa(price);
+            rows.push({
+              jobCardId: job.id,
+              kind: "part" as const,
+              description: desc,
+              partSource: "market" as const,
+              stockItemId: null,
+              // A market part records the shop and what we paid; that cost
+              // cannot be reconstructed after the fact.
+              vendor: pick(VENDORS),
+              costPaisa: toPaisa(cost),
+              qty: "1",
+              unitPricePaisa: unit,
+              discountPaisa: 0,
+              lineTotalPaisa: lineTotalPaisa({ qty: 1, unitPricePaisa: unit }),
+              sortOrder: order++,
+            });
+          }
         }
 
-        if (rows.length > 0) await db.insert(job_items).values(rows);
+        if (rows.length > 0) {
+          await db.insert(job_items).values(rows);
+
+          // Every stock line takes its part off the shelf through a movement,
+          // exactly as addJobItem does.
+          for (const r of rows) {
+            if (!("stockItemId" in r) || !r.stockItemId) continue;
+            await db.insert(stock_movements).values({
+              stockItemId: r.stockItemId,
+              delta: String(-Number(r.qty)),
+              reason: "used",
+              jobCardId: job.id,
+            });
+            await db
+              .update(stock_items)
+              .set({
+                qtyOnHand: sql`${stock_items.qtyOnHand} - ${r.qty}::numeric`,
+              })
+              .where(eq(stock_items.id, r.stockItemId));
+          }
+        }
       }
 
       console.log(`Created ${plan.length} job cards with line items`);

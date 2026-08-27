@@ -4,11 +4,13 @@ import { notFound } from "next/navigation";
 import { Download, ExternalLink, Printer } from "lucide-react";
 
 import { InvoiceActions } from "@/components/domain/invoice-actions";
+import { MarginPanel } from "@/components/domain/margin-panel";
 import { PageHeader } from "@/components/domain/page-header";
 import { PaymentLedger } from "@/components/domain/payment-ledger";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getInvoice } from "@/lib/actions/invoices";
+import { getInvoiceMargin } from "@/lib/actions/stock";
 import { formatPK } from "@/lib/dates";
 import { INVOICE_STATUS_LABEL, INVOICE_STATUS_TONE } from "@/lib/invoices";
 import { formatPKR } from "@/lib/money";
@@ -33,6 +35,8 @@ export default async function InvoicePage({
   const { invoice, lines, payments, paidPaisa, balancePaisa } = record;
   const voided = Boolean(invoice.voidedAt);
   const publicPath = `/api/invoice/${invoice.publicToken}`;
+  // Internal only — the public route and the PDF never see this.
+  const margin = await getInvoiceMargin(invoice.jobCardId);
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -170,6 +174,13 @@ export default async function InvoicePage({
             </dl>
           </div>
         </Card>
+
+        <section>
+          <h2 className="mb-3 font-condensed text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            Margin
+          </h2>
+          <MarginPanel margin={margin} />
+        </section>
 
         <section>
           <h2 className="mb-3 font-condensed text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">

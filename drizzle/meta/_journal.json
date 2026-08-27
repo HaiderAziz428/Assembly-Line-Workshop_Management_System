@@ -57,6 +57,20 @@
       "when": 1787855694111,
       "tag": "0007_invoice_immutability",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1787863190242,
+      "tag": "0008_stock",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1787863202911,
+      "tag": "0009_stock_constraints",
+      "breakpoints": true
     }
   ]
 }
