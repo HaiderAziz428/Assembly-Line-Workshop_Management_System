@@ -102,13 +102,13 @@ git remote add origin git@github.com:<you>/assembly-line.git
 git push -u origin main
 ```
 
-Set four environment variables in Vercel:
+Set these environment variables in Vercel:
 
 | Var | Value |
 |---|---|
 | `DATABASE_URL` | the **6543** pooler URL |
 | `AUTH_SECRET` | the value from `.env.local` (or a fresh `openssl rand -base64 32`) |
-| `AUTH_URL` | your `https://….vercel.app` URL |
+| `AUTH_URL` | *optional* — derived from Vercel's own URL; set it only for a custom domain |
 | `APP_TIMEZONE` | `Asia/Karachi` |
 
 Then sign in from a phone before starting Phase 1.
