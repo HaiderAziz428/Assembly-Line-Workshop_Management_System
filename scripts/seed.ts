@@ -9,12 +9,17 @@ import postgres from "postgres";
 
 import {
   customers,
+  job_cards,
+  job_items,
   users,
   vehicleOwnerHistory,
   vehicles,
   type FuelType,
+  type JobStatus,
 } from "@/lib/db/schema";
 import { loadSeedEnv } from "@/lib/env.seed";
+import { formatJobNo, lineTotalPaisa } from "@/lib/jobs";
+import { toPaisa } from "@/lib/money";
 import { normalisePhone, normaliseReg } from "@/lib/phone";
 
 /**
@@ -64,6 +69,49 @@ const FUELS: FuelType[] = ["petrol", "diesel", "cng", "hybrid"];
 const AREAS = [
   "Multan Public School Road", "Gulgasht Colony", "Shah Rukn-e-Alam Colony",
   "Cantt", "Bosan Road", "Model Town", "New Multan", "Wapda Town",
+];
+
+/** The work that actually comes through a Multan workshop. */
+const LABOUR: [string, number][] = [
+  ["Engine oil change", 800], ["Oil and filter change", 1200],
+  ["Front brake pads replacement", 1500], ["Rear brake shoes", 1400],
+  ["AC gas refill", 3500], ["AC compressor check", 2000],
+  ["Wheel alignment", 1500], ["Wheel balancing", 800],
+  ["Suspension inspection", 1000], ["Shock absorber replacement", 2500],
+  ["Clutch plate replacement", 4500], ["Timing belt replacement", 6000],
+  ["Battery check and charging", 500], ["Radiator flush", 1800],
+  ["Spark plug replacement", 600], ["Tuning and computer scan", 2500],
+  ["Headlight adjustment", 400], ["General service", 2000],
+];
+
+const PARTS: [string, number, number][] = [
+  ["Engine oil 5W-30 (4L)", 6500, 5200], ["Oil filter", 850, 600],
+  ["Air filter", 1200, 900], ["Cabin filter", 1500, 1100],
+  ["Front brake pads set", 4500, 3400], ["Rear brake shoes set", 3200, 2400],
+  ["Spark plugs (set of 4)", 2800, 2000], ["Battery 12V 65Ah", 18000, 15000],
+  ["Radiator coolant (2L)", 1400, 1000], ["Wiper blades pair", 1600, 1100],
+  ["Headlight bulb", 900, 600], ["Clutch plate", 9500, 7500],
+  ["Timing belt kit", 12000, 9000], ["Shock absorber", 7500, 5800],
+];
+
+const VENDORS = [
+  "Al-Rehman Auto Parts", "Bismillah Motors", "Chungi No 6 Spare Parts",
+  "Hussain Auto Store", "Multan Auto Traders",
+];
+
+const MECHANICS = ["Akram", "Shahzad", "Nadeem", "Riaz", "Yasin"];
+
+const COMPLAINTS = [
+  "Engine making noise on cold start",
+  "AC not cooling properly",
+  "Brakes squeaking when stopping",
+  "Car pulling to the left while driving",
+  "Due for routine service",
+  "Battery drains overnight",
+  "Suspension knocking over bumps",
+  "Clutch slipping on inclines",
+  "Overheating in traffic",
+  "Steering feels loose",
 ];
 
 /* ── deterministic pseudo-random ─────────────────────────────────────── */
@@ -173,10 +221,16 @@ async function main() {
 
     /* 2. reset demo data if asked */
     if (reset) {
+      // Children first — job cards reference vehicles, so deleting vehicles
+      // while any job card exists trips the foreign key.
+      await db.delete(job_items);
+      await db.delete(job_cards);
       await db.delete(vehicleOwnerHistory);
       await db.delete(vehicles);
       await db.delete(customers);
-      console.log("Cleared existing customers and vehicles");
+      // Job numbers restart with the data they belong to.
+      await db.execute(sql`alter sequence job_no_seq restart with 1`);
+      console.log("Cleared existing customers, vehicles and job cards");
     }
 
     const counted = await db
@@ -378,6 +432,123 @@ async function main() {
       console.log(
         `Added ${VOLUME_CUSTOMERS} customers and ${VOLUME_VEHICLES} vehicles of volume data`,
       );
+    }
+
+    /* 8. job cards across the whole lifecycle */
+    /*
+     * Concentrated on a dozen cars rather than spread one-per-vehicle, so
+     * the service history timeline has something to actually show. A
+     * workshop's value is in the cars that keep coming back.
+     */
+    const jobVehicles = insertedVehicles.slice(0, 12);
+    if (jobVehicles.length > 0) {
+      const year = new Date().getFullYear();
+
+      // Chosen so the board has something in every column, history behind
+      // it, and a few cars that are already late.
+      const plan: { status: JobStatus; daysAgo: number; overdue?: boolean }[] = [
+        { status: "received", daysAgo: 0 },
+        { status: "received", daysAgo: 1 },
+        { status: "received", daysAgo: 2, overdue: true },
+        { status: "in_progress", daysAgo: 0 },
+        { status: "in_progress", daysAgo: 1 },
+        { status: "in_progress", daysAgo: 3, overdue: true },
+        { status: "in_progress", daysAgo: 4, overdue: true },
+        { status: "awaiting_parts", daysAgo: 2 },
+        { status: "awaiting_parts", daysAgo: 5, overdue: true },
+        { status: "ready", daysAgo: 1 },
+        { status: "ready", daysAgo: 2 },
+        { status: "cancelled", daysAgo: 20 },
+      ];
+      for (let i = 0; i < 22; i++) {
+        plan.push({ status: "delivered", daysAgo: 25 + i * 12 });
+      }
+
+      for (const [i, entry] of plan.entries()) {
+        const car = jobVehicles[i % jobVehicles.length]!;
+        const receivedAt = new Date(Date.now() - entry.daysAgo * 86400000);
+        const promisedAt = new Date(
+          receivedAt.getTime() + (entry.overdue ? 4 : 48) * 3600000,
+        );
+
+        const seqRow = await db.execute<{ v: string }>(
+          sql`select nextval('job_no_seq') as v`,
+        );
+        const seq = Number(seqRow[0]?.v ?? 1);
+
+        const [job] = await db
+          .insert(job_cards)
+          .values({
+            jobNo: formatJobNo(year, seq),
+            vehicleId: car.id,
+            customerId: car.customerId,
+            status: entry.status,
+            complaint: pick(COMPLAINTS),
+            diagnosis:
+              entry.status === "received" ? null : "Confirmed on inspection",
+            odometerKm: intBetween(20000, 180000),
+            receivedAt,
+            promisedAt,
+            deliveredAt:
+              entry.status === "delivered"
+                ? new Date(receivedAt.getTime() + 36 * 3600000)
+                : null,
+            assignedTo: entry.status === "received" ? null : pick(MECHANICS),
+            notes:
+              entry.status === "cancelled"
+                ? "Cancelled: customer took the car elsewhere"
+                : null,
+          })
+          .returning({ id: job_cards.id });
+
+        if (!job) continue;
+
+        // A just-received car has not been worked on yet.
+        if (entry.status === "received") continue;
+
+        const rows = [];
+        let order = 0;
+
+        for (let n = 0; n < intBetween(1, 3); n++) {
+          const [desc, rupees] = pick(LABOUR);
+          const unit = toPaisa(rupees);
+          rows.push({
+            jobCardId: job.id,
+            kind: "labour" as const,
+            description: desc,
+            qty: "1",
+            unitPricePaisa: unit,
+            discountPaisa: 0,
+            lineTotalPaisa: lineTotalPaisa({ qty: 1, unitPricePaisa: unit }),
+            sortOrder: order++,
+          });
+        }
+
+        for (let n = 0; n < intBetween(0, 3); n++) {
+          const [desc, price, cost] = pick(PARTS);
+          const fromStock = rnd() < 0.45;
+          const unit = toPaisa(price);
+          rows.push({
+            jobCardId: job.id,
+            kind: "part" as const,
+            description: desc,
+            partSource: fromStock ? ("stock" as const) : ("market" as const),
+            // Market parts record the shop and what we paid; that cost
+            // cannot be reconstructed after the fact.
+            vendor: fromStock ? null : pick(VENDORS),
+            costPaisa: fromStock ? null : toPaisa(cost),
+            qty: "1",
+            unitPricePaisa: unit,
+            discountPaisa: 0,
+            lineTotalPaisa: lineTotalPaisa({ qty: 1, unitPricePaisa: unit }),
+            sortOrder: order++,
+          });
+        }
+
+        if (rows.length > 0) await db.insert(job_items).values(rows);
+      }
+
+      console.log(`Created ${plan.length} job cards with line items`);
     }
 
     console.log("\nDemo anchors for testing:");

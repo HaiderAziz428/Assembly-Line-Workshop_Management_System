@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 
 import { getCurrentUser } from "@/lib/auth-guard";
 import { db } from "@/lib/db";
-import { customers, vehicles } from "@/lib/db/schema";
+import { customers, job_cards, vehicles } from "@/lib/db/schema";
 import { CUSTOMERS_PER_PAGE } from "@/lib/constants";
 import { normalisePhone } from "@/lib/phone";
 import {
@@ -258,7 +258,32 @@ export async function getCustomer(id: string) {
     .where(and(eq(vehicles.customerId, id), isNull(vehicles.deletedAt)))
     .orderBy(desc(vehicles.updatedAt));
 
-  return { customer, vehicles: ownedVehicles };
+  // Job cards stay with whoever brought the car in, so this is their work
+  // even if they have since sold the vehicle.
+  const recentJobs = await db
+    .select({
+      id: job_cards.id,
+      jobNo: job_cards.jobNo,
+      status: job_cards.status,
+      receivedAt: job_cards.receivedAt,
+      complaint: job_cards.complaint,
+      registration: vehicles.registration,
+      totalPaisa: sql<number>`(
+        select coalesce(sum(i.line_total_paisa), 0)::bigint
+        from job_items i where i.job_card_id = ${job_cards}.id
+      )`,
+    })
+    .from(job_cards)
+    .innerJoin(vehicles, eq(job_cards.vehicleId, vehicles.id))
+    .where(and(eq(job_cards.customerId, id), isNull(job_cards.deletedAt)))
+    .orderBy(desc(job_cards.receivedAt))
+    .limit(10);
+
+  return {
+    customer,
+    vehicles: ownedVehicles,
+    recentJobs: recentJobs.map((j) => ({ ...j, totalPaisa: Number(j.totalPaisa) })),
+  };
 }
 
 /** For the vehicle form's owner picker. */

@@ -162,3 +162,49 @@
     @apply font-sans;
   }
 }
+
+/*
+  Print. The job card sheet lives inside the authenticated shell, so printing
+  has to strip the shell back to the page itself: one A4 sheet, black on
+  white, no navigation and no shadows burning through toner.
+*/
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  aside,
+  nav,
+  .no-print {
+    display: none !important;
+  }
+
+  /* The app header is sticky and would repeat on every printed page. */
+  body > div > div > header {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  main {
+    padding: 0 !important;
+  }
+
+  .print-sheet {
+    max-width: none !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+  }
+
+  /* Keep a signature block or a checklist from splitting across pages. */
+  section,
+  footer,
+  li {
+    break-inside: avoid;
+  }
+}

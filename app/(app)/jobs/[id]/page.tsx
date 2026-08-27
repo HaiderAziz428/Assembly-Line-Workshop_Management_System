@@ -1,0 +1,190 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AlertTriangle, MessageCircle, Printer, Receipt } from "lucide-react";
+import { Suspense } from "react";
+
+import { JobDetailsForm } from "@/components/domain/job-details-form";
+import { JobStatusControl } from "@/components/domain/job-status-control";
+import { LineItemsEditor } from "@/components/domain/line-items-editor";
+import { PageHeader } from "@/components/domain/page-header";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { getJobCard } from "@/lib/actions/jobs";
+import { formatPK } from "@/lib/dates";
+import { isOverdue } from "@/lib/jobs";
+import { formatPhone, formatReg, toWhatsAppNumber } from "@/lib/phone";
+
+export async function generateMetadata({
+  params,
+}: PageProps<"/jobs/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  const record = await getJobCard(id);
+  return { title: record?.job.jobNo ?? "Job card" };
+}
+
+export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
+  const { id } = await params;
+  const record = await getJobCard(id);
+  if (!record) notFound();
+
+  const { job, vehicle, customer, items } = record;
+  const overdue = isOverdue(job.promisedAt, job.status);
+  // Delivered and cancelled cards are a record of what happened, not a
+  // working surface.
+  const locked = job.status === "delivered" || job.status === "cancelled";
+
+  return (
+    <div className="mx-auto max-w-4xl">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <PageHeader
+          title={`${job.jobNo} · ${formatReg(vehicle.registration)}`}
+          description={`${vehicle.make} ${vehicle.model}${vehicle.year ? ` ${vehicle.year}` : ""}`}
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            size="lg"
+            className="h-11"
+            render={<Link href={`/jobs/${job.id}/print`} target="_blank" />}
+          >
+            <Printer className="size-4" aria-hidden />
+            Print job card
+          </Button>
+          <Button size="lg" className="h-11" disabled>
+            <Receipt className="size-4" aria-hidden />
+            Create invoice
+          </Button>
+        </div>
+      </div>
+
+      {overdue ? (
+        <p className="mb-4 flex items-center gap-2 rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
+          <AlertTriangle className="size-4" aria-hidden />
+          Promised {formatPK(job.promisedAt!, "d MMM, h:mm a")} — this one is late.
+        </p>
+      ) : null}
+
+      <div className="space-y-6">
+        <Card>
+          <CardContent className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <Link
+                  href={`/customers/${customer.id}`}
+                  className="block truncate font-medium underline-offset-4 hover:underline"
+                >
+                  {customer.name}
+                </Link>
+                <p className="text-sm text-muted-foreground tabular-nums">
+                  {formatPhone(customer.phone)}
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                render={
+                  <a
+                    href={`https://wa.me/${toWhatsAppNumber(customer.phone)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  />
+                }
+              >
+                <MessageCircle className="size-4" aria-hidden />
+                WhatsApp
+              </Button>
+            </div>
+
+            <Suspense fallback={null}>
+              <JobStatusControl jobId={job.id} status={job.status} />
+            </Suspense>
+
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-2 border-t border-border pt-3 text-sm sm:grid-cols-4">
+              <Fact label="Odometer" value={
+                job.odometerKm ? `${job.odometerKm.toLocaleString()} km` : "—"
+              } />
+              <Fact label="Received" value={formatPK(job.receivedAt, "d MMM, h:mm a")} />
+              <Fact
+                label="Promised"
+                value={job.promisedAt ? formatPK(job.promisedAt, "d MMM, h:mm a") : "—"}
+              />
+              <Fact
+                label="Delivered"
+                value={job.deliveredAt ? formatPK(job.deliveredAt, "d MMM, h:mm a") : "—"}
+              />
+            </dl>
+          </CardContent>
+        </Card>
+
+        <section>
+          <h2 className="mb-3 font-condensed text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            Job details
+          </h2>
+          <Card>
+            <CardContent>
+              {locked ? (
+                <ReadOnlyDetails job={job} />
+              ) : (
+                <JobDetailsForm job={job} />
+              )}
+            </CardContent>
+          </Card>
+        </section>
+
+        <section>
+          <h2 className="mb-3 font-condensed text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            Line items
+          </h2>
+          <LineItemsEditor
+            jobCardId={job.id}
+            items={items}
+            readOnly={locked}
+          />
+        </section>
+
+        <Link
+          href={`/vehicles/${vehicle.id}`}
+          className="inline-block text-sm underline underline-offset-4"
+        >
+          Everything ever done to {formatReg(vehicle.registration)}
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+function ReadOnlyDetails({
+  job,
+}: {
+  job: { complaint: string; diagnosis: string | null; notes: string | null };
+}) {
+  return (
+    <dl className="space-y-3 text-sm">
+      <div>
+        <dt className="text-xs text-muted-foreground">Complaint</dt>
+        <dd className="mt-0.5 whitespace-pre-line">{job.complaint}</dd>
+      </div>
+      <div>
+        <dt className="text-xs text-muted-foreground">Diagnosis</dt>
+        <dd className="mt-0.5 whitespace-pre-line">
+          {job.diagnosis || <span className="text-muted-foreground">—</span>}
+        </dd>
+      </div>
+      {job.notes ? (
+        <div>
+          <dt className="text-xs text-muted-foreground">Notes</dt>
+          <dd className="mt-0.5 whitespace-pre-line">{job.notes}</dd>
+        </div>
+      ) : null}
+    </dl>
+  );
+}

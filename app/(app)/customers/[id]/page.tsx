@@ -4,11 +4,14 @@ import { notFound } from "next/navigation";
 import { Car, MessageCircle, Pencil, Plus } from "lucide-react";
 
 import { PageHeader } from "@/components/domain/page-header";
-import { PhasePlaceholder } from "@/components/domain/phase-placeholder";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCustomer } from "@/lib/actions/customers";
+import { formatPK } from "@/lib/dates";
+import { STATUS_LABEL, STATUS_TONE } from "@/lib/jobs";
+import { formatPKR } from "@/lib/money";
 import { formatPhone, formatReg, toWhatsAppNumber } from "@/lib/phone";
+import { cn } from "@/lib/utils";
 
 export async function generateMetadata({
   params,
@@ -25,7 +28,7 @@ export default async function CustomerPage({
   const record = await getCustomer(id);
   if (!record) notFound();
 
-  const { customer, vehicles } = record;
+  const { customer, vehicles, recentJobs } = record;
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -130,7 +133,48 @@ export default async function CustomerPage({
           <h2 className="mb-3 font-condensed text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             Recent jobs
           </h2>
-          <PhasePlaceholder phase="Phase 2" />
+          {recentJobs.length === 0 ? (
+            <Card className="p-6 text-center text-sm text-muted-foreground">
+              No job cards for this customer yet.
+            </Card>
+          ) : (
+            <Card className="overflow-hidden p-0">
+              <ul className="divide-y divide-border">
+                {recentJobs.map((j) => (
+                  <li key={j.id}>
+                    <Link
+                      href={`/jobs/${j.id}`}
+                      className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-sm transition-colors hover:bg-muted"
+                    >
+                      <span className="font-mono text-xs text-muted-foreground">
+                        {j.jobNo}
+                      </span>
+                      <span className="font-medium tabular-nums">
+                        {formatReg(j.registration)}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                        {j.complaint}
+                      </span>
+                      <span
+                        className={cn(
+                          "rounded px-1.5 py-0.5 text-[10px] font-medium",
+                          STATUS_TONE[j.status],
+                        )}
+                      >
+                        {STATUS_LABEL[j.status]}
+                      </span>
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {formatPK(j.receivedAt)}
+                      </span>
+                      <span className="w-20 text-right font-medium tabular-nums">
+                        {formatPKR(j.totalPaisa)}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
         </section>
       </div>
     </div>

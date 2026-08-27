@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeftRight, MessageCircle, Pencil } from "lucide-react";
+import { ArrowLeftRight, MessageCircle, Pencil, Plus } from "lucide-react";
 
 import { OwnershipHistory } from "@/components/domain/ownership-history";
+import { ServiceHistory } from "@/components/domain/service-history";
 import { PageHeader } from "@/components/domain/page-header";
 import { PhasePlaceholder } from "@/components/domain/phase-placeholder";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { getVehicleHistory } from "@/lib/actions/jobs";
 import { getVehicle } from "@/lib/actions/vehicles";
 import { formatPhone, formatReg, toWhatsAppNumber } from "@/lib/phone";
 
@@ -32,6 +34,7 @@ export default async function VehiclePage({ params }: PageProps<"/vehicles/[id]"
   if (!record) notFound();
 
   const { vehicle, owner, history } = record;
+  const service = await getVehicleHistory(vehicle.id);
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -123,7 +126,11 @@ export default async function VehiclePage({ params }: PageProps<"/vehicles/[id]"
         </Card>
 
         <Section title="Service history">
-          <PhasePlaceholder phase="Phase 2" />
+          <ServiceHistory
+            entries={service.entries}
+            visitCount={service.visitCount}
+            totalSpendPaisa={service.totalSpendPaisa}
+          />
         </Section>
 
         <Section title="Reminders">
@@ -135,12 +142,14 @@ export default async function VehiclePage({ params }: PageProps<"/vehicles/[id]"
         </Section>
 
         <div className="pt-2">
-          <Button size="lg" className="h-11" disabled>
+          <Button
+            size="lg"
+            className="h-11"
+            render={<Link href={`/jobs/new?vehicleId=${vehicle.id}`} />}
+          >
+            <Plus className="size-4" aria-hidden />
             Open new job card
           </Button>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Job cards arrive in Phase 2.
-          </p>
         </div>
       </div>
     </div>
