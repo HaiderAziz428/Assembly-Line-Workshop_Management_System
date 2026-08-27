@@ -675,3 +675,60 @@ export const stockMovementsRelations = relations(
     }),
   }),
 );
+
+/* ── expenses (Phase 5) ──────────────────────────────────────────────── */
+
+/**
+ * Fixed in code, deliberately. A free-text category becomes "Rent", "rent"
+ * and "RENT " inside a month, and the report is then worthless.
+ */
+export const EXPENSE_CATEGORIES = [
+  "rent",
+  "salary",
+  "utilities",
+  "tools",
+  "fuel",
+  "market_run",
+  "misc",
+] as const;
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+
+/**
+ * What the workshop spends that is not a part.
+ *
+ * Parts cost is NOT recorded here — it already lives on
+ * `job_items.cost_paisa`. Putting it in both places double-counts it and
+ * quietly halves the apparent profit.
+ */
+export const expenses = pgTable(
+  "expenses",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    category: text("category").$type<ExpenseCategory>().notNull(),
+    description: text("description").notNull(),
+    amountPaisa: bigint("amount_paisa", { mode: "number" }).notNull(),
+    /** The date it applies to, not the date it was typed in. */
+    spentOn: date("spent_on").notNull(),
+    vendor: text("vendor"),
+    note: text("note"),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("expenses_spent_on_idx").on(table.spentOn.desc()),
+    index("expenses_category_spent_on_idx").on(
+      table.category,
+      table.spentOn.desc(),
+    ),
+  ],
+);
+
+export type Expense = typeof expenses.$inferSelect;
+export type NewExpense = typeof expenses.$inferInsert;

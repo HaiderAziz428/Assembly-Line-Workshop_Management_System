@@ -6,6 +6,7 @@ import {
   Settings,
   TrendingUp,
   Users,
+  Wallet,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -29,6 +30,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: "Invoices", href: "/invoices", icon: Receipt, primary: true },
   { label: "Customers", href: "/customers", icon: Users },
   { label: "Stock", href: "/stock", icon: Package },
+  { label: "Expenses", href: "/expenses", icon: Wallet },
   { label: "Reports", href: "/reports", icon: TrendingUp },
   { label: "Settings", href: "/settings", icon: Settings },
 ] as const;

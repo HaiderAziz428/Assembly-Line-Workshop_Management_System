@@ -3,12 +3,13 @@ import { config } from "dotenv";
 config({ path: ".env.local" });
 
 import { hash } from "bcryptjs";
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
 import {
   customers,
+  expenses,
   invoice_lines,
   invoices,
   job_cards,
@@ -22,6 +23,7 @@ import {
   type FuelType,
   type JobStatus,
   type PaymentMethod,
+  type ExpenseCategory,
   type StockCategory,
   type StockUnit,
 } from "@/lib/db/schema";
@@ -147,6 +149,25 @@ const SHELF: [string, StockCategory, StockUnit, number, number, number][] = [
   ["Battery terminal", "consumable", "pc", 2, 250, 450],
 ];
 
+/** What a small workshop actually spends money on, month to month. */
+const RECURRING: [ExpenseCategory, string, number][] = [
+  ["rent", "Workshop rent", 45000],
+  ["salary", "Mechanic salaries", 85000],
+  ["utilities", "Electricity bill", 12000],
+  ["utilities", "Water and gas", 3500],
+];
+
+const OCCASIONAL: [ExpenseCategory, string, number, number][] = [
+  // category, description, min, max
+  ["fuel", "Fuel for the pickup", 1500, 4000],
+  ["market_run", "Market run — parts collection", 500, 1500],
+  ["tools", "Spanner set", 2500, 9000],
+  ["tools", "Air compressor service", 3000, 7000],
+  ["misc", "Tea and refreshments", 800, 2500],
+  ["misc", "Workshop cleaning", 1000, 3000],
+  ["market_run", "Courier for a part from Lahore", 800, 2200],
+];
+
 /* ── deterministic pseudo-random ─────────────────────────────────────── */
 
 /**
@@ -267,6 +288,7 @@ async function main() {
       await db.delete(payments);
       await db.execute(sql`alter table payments enable trigger user`);
 
+      await db.delete(expenses);
       await db.delete(invoice_lines);
       await db.delete(invoices);
       await db.delete(stock_movements);
@@ -280,7 +302,7 @@ async function main() {
       // Document numbers restart with the data they belong to.
       await db.execute(sql`alter sequence job_no_seq restart with 1`);
       await db.execute(sql`alter sequence invoice_no_seq restart with 1`);
-      console.log("Cleared customers, vehicles, job cards and invoices");
+      console.log("Cleared customers, vehicles, job cards, invoices and expenses");
     }
 
     const counted = await db
@@ -481,6 +503,172 @@ async function main() {
 
       console.log(
         `Added ${VOLUME_CUSTOMERS} customers and ${VOLUME_VEHICLES} vehicles of volume data`,
+      );
+
+      /*
+       * 2,000 invoices with payments spread across the year, so the report
+       * timings in the acceptance criteria are measured against something
+       * the size of a real year's trading rather than a demo set.
+       */
+      const VOLUME_INVOICES = 2000;
+      const year = new Date().getFullYear();
+      // --volume is additive, so document numbers carry a per-run token and
+      // a second run does not collide with the first.
+      const runTag = Date.now().toString(36).slice(-5);
+      const volumeVehicles = await db
+        .select({ id: vehicles.id, customerId: vehicles.customerId })
+        .from(vehicles)
+        .limit(600);
+
+      let made = 0;
+      for (let i = 0; i < VOLUME_INVOICES; i += BATCH) {
+        const size = Math.min(BATCH, VOLUME_INVOICES - i);
+        const jobRows = Array.from({ length: size }, (_, n) => {
+          const car = volumeVehicles[(i + n) % volumeVehicles.length]!;
+          // Spread across the last year, but never less than three days
+          // ago: delivery and invoicing add 36 hours, and an invoice dated
+          // in the future would make its days-outstanding negative.
+          const daysAgo = 3 + (((i + n) * 7919) % 357);
+          const receivedAt = new Date(Date.now() - daysAgo * 86400000);
+          return {
+            jobNo: `JCV-${year}-${runTag}-${i + n}`,
+            vehicleId: car.id,
+            customerId: car.customerId,
+            status: "delivered" as JobStatus,
+            complaint: pick(COMPLAINTS),
+            diagnosis: "Confirmed on inspection",
+            odometerKm: intBetween(20000, 180000),
+            receivedAt,
+            deliveredAt: new Date(receivedAt.getTime() + 36 * 3600000),
+          };
+        });
+
+        const jobs = await db
+          .insert(job_cards)
+          .values(jobRows)
+          .returning({ id: job_cards.id, receivedAt: job_cards.receivedAt });
+
+        const itemRows = jobs.flatMap((j) => {
+          const [labourDesc, labourRs] = pick(LABOUR);
+          const [partDesc, partPrice, partCost] = pick(PARTS);
+          return [
+            {
+              jobCardId: j.id,
+              kind: "labour" as const,
+              description: labourDesc,
+              qty: "1",
+              unitPricePaisa: toPaisa(labourRs),
+              discountPaisa: 0,
+              lineTotalPaisa: toPaisa(labourRs),
+              sortOrder: 0,
+            },
+            {
+              jobCardId: j.id,
+              kind: "part" as const,
+              description: partDesc,
+              partSource: "market" as const,
+              vendor: pick(VENDORS),
+              costPaisa: toPaisa(partCost),
+              qty: "1",
+              unitPricePaisa: toPaisa(partPrice),
+              discountPaisa: 0,
+              lineTotalPaisa: toPaisa(partPrice),
+              sortOrder: 1,
+            },
+          ];
+        });
+        await db.insert(job_items).values(itemRows);
+
+        const invoiceRows = jobs.map((j, n) => {
+          const total = itemRows[n * 2]!.lineTotalPaisa + itemRows[n * 2 + 1]!.lineTotalPaisa;
+          const issuedAt = new Date(j.receivedAt.getTime() + 36 * 3600000);
+          return {
+            invoiceNo: `INVV-${year}-${runTag}-${i + n}`,
+            jobCardId: j.id,
+            customerId: volumeVehicles[(i + n) % volumeVehicles.length]!.customerId,
+            vehicleId: volumeVehicles[(i + n) % volumeVehicles.length]!.id,
+            customerName: `${pick(FIRST_NAMES)} ${pick(LAST_NAMES)}`,
+            customerPhone: uniquePhone(usedPhones),
+            vehicleReg: `VOL-${runTag}-${i + n}`,
+            vehicleDesc: "Toyota Corolla",
+            issuedAt,
+            subtotalPaisa: total,
+            discountPaisa: 0,
+            taxPaisa: 0,
+            totalPaisa: total,
+            status: "unpaid" as const,
+            publicToken: generatePublicToken(),
+          };
+        });
+
+        const inserted = await db
+          .insert(invoices)
+          .values(invoiceRows)
+          .returning({ id: invoices.id, total: invoices.totalPaisa, issuedAt: invoices.issuedAt });
+
+        // Four in five get paid, mostly on the day, some later.
+        const paymentRows = inserted
+          .filter((_, n) => (i + n) % 5 !== 0)
+          .map((inv) => ({
+            invoiceId: inv.id,
+            amountPaisa: inv.total,
+            method: "cash" as const,
+            receivedAt: new Date(inv.issuedAt.getTime() + intBetween(0, 5) * 86400000),
+          }));
+        if (paymentRows.length > 0) {
+          await db.insert(payments).values(paymentRows);
+          await db
+            .update(invoices)
+            .set({ status: "paid" })
+            .where(inArray(invoices.id, paymentRows.map((p) => p.invoiceId)));
+        }
+
+        made += inserted.length;
+      }
+
+      // A full year of expenses now has a year of trading to sit against.
+      const volumeExpenses: {
+        category: ExpenseCategory;
+        description: string;
+        amountPaisa: number;
+        spentOn: string;
+        vendor: string | null;
+      }[] = [];
+      const now = new Date();
+      for (let monthsBack = 2; monthsBack < 12; monthsBack++) {
+        const month = new Date(
+          Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - monthsBack, 1),
+        );
+        const y = month.getUTCFullYear();
+        const m = month.getUTCMonth() + 1;
+        const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+        const day = (n: number) =>
+          `${y}-${String(m).padStart(2, "0")}-${String(Math.min(n, daysInMonth)).padStart(2, "0")}`;
+
+        for (const [category, description, rupees] of RECURRING) {
+          volumeExpenses.push({
+            category,
+            description,
+            amountPaisa: toPaisa(rupees),
+            spentOn: day(category === "rent" ? 3 : category === "salary" ? 1 : 8),
+            vendor: null,
+          });
+        }
+        for (let n = 0; n < intBetween(4, 9); n++) {
+          const [category, description, min, max] = pick(OCCASIONAL);
+          volumeExpenses.push({
+            category,
+            description,
+            amountPaisa: toPaisa(intBetween(min, max)),
+            spentOn: day(intBetween(1, daysInMonth)),
+            vendor: category === "market_run" ? pick(VENDORS) : null,
+          });
+        }
+      }
+      await db.insert(expenses).values(volumeExpenses);
+
+      console.log(
+        `Added ${made} invoices with payments and ${volumeExpenses.length} more expenses`,
       );
     }
 
@@ -832,6 +1020,63 @@ async function main() {
       }
 
       console.log(`Issued ${issued} invoices (${voided} voided)`);
+    }
+
+    /* 10. expenses across the last six months */
+    if (!skipDemo) {
+      const rows: {
+        category: ExpenseCategory;
+        description: string;
+        amountPaisa: number;
+        spentOn: string;
+        vendor: string | null;
+      }[] = [];
+
+      const today = new Date();
+
+      /*
+       * Two months, not a year. The demo set has 22 invoices; a year of real
+       * rent and salaries against that would show a loss of nine hundred
+       * thousand rupees and the profit screen would look broken rather than
+       * illustrative. --volume generates the invoice volume that makes a
+       * full year's expenses read correctly.
+       */
+      for (let monthsBack = 0; monthsBack < 2; monthsBack++) {
+        const month = new Date(
+          Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - monthsBack, 1),
+        );
+        const y = month.getUTCFullYear();
+        const m = month.getUTCMonth() + 1;
+        const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+        const day = (n: number) =>
+          `${y}-${String(m).padStart(2, "0")}-${String(Math.min(n, daysInMonth)).padStart(2, "0")}`;
+
+        // The fixed costs, on roughly the same day each month.
+        for (const [category, description, rupees] of RECURRING) {
+          rows.push({
+            category,
+            description,
+            amountPaisa: toPaisa(rupees),
+            spentOn: day(category === "rent" ? 3 : category === "salary" ? 1 : 8),
+            vendor: null,
+          });
+        }
+
+        // And the ones that come up as they come up.
+        for (let n = 0; n < intBetween(4, 9); n++) {
+          const [category, description, min, max] = pick(OCCASIONAL);
+          rows.push({
+            category,
+            description,
+            amountPaisa: toPaisa(intBetween(min, max)),
+            spentOn: day(intBetween(1, daysInMonth)),
+            vendor: category === "market_run" ? pick(VENDORS) : null,
+          });
+        }
+      }
+
+      await db.insert(expenses).values(rows);
+      console.log(`Recorded ${rows.length} expenses across two months`);
     }
 
     console.log("\nDemo anchors for testing:");
