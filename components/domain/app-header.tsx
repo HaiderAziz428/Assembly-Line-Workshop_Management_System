@@ -1,32 +1,46 @@
 import { LogOut } from "lucide-react";
 
+import { GlobalSearch } from "@/components/domain/global-search";
+import { Wordmark } from "@/components/domain/wordmark";
 import { Button } from "@/components/ui/button";
 import { signOutAction } from "@/lib/actions/auth";
-import { Wordmark } from "@/components/domain/wordmark";
 import { formatPKLongDate } from "@/lib/dates";
 
-
-/** Workshop name, today's date in Asia/Karachi, sign out. */
+/**
+ * Workshop name, search, today's date in Asia/Karachi, sign out.
+ *
+ * Search lives here rather than on one page because the single most important
+ * user story starts with someone typing a number, wherever they happen to be.
+ */
 export function AppHeader({ userName }: { userName: string }) {
   return (
-    <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-card px-4 py-3 md:px-6">
-      <div className="min-w-0 flex-1">
+    <header className="sticky top-0 z-30 border-b border-border bg-card">
+      <div className="flex items-center gap-3 px-4 py-3 md:px-6">
         <Wordmark size="sm" className="md:hidden" />
-        <p className="truncate text-xs text-muted-foreground md:text-sm">
-          {formatPKLongDate()}
-        </p>
+
+        <GlobalSearch className="hidden min-w-0 flex-1 md:block md:max-w-md" />
+
+        <div className="flex flex-1 items-center justify-end gap-3">
+          <p className="hidden text-xs text-muted-foreground lg:block">
+            {formatPKLongDate()}
+          </p>
+          <span className="hidden max-w-32 truncate text-sm text-muted-foreground sm:block">
+            {userName}
+          </span>
+          <form action={signOutAction}>
+            <Button type="submit" variant="ghost" size="sm" aria-label="Sign out">
+              <LogOut className="size-4" aria-hidden />
+              <span className="hidden sm:inline">Sign out</span>
+            </Button>
+          </form>
+        </div>
       </div>
 
-      <span className="hidden max-w-40 truncate text-sm text-muted-foreground sm:block">
-        {userName}
-      </span>
-
-      <form action={signOutAction}>
-        <Button type="submit" variant="ghost" size="sm" aria-label="Sign out">
-          <LogOut className="size-4" aria-hidden />
-          <span className="hidden sm:inline">Sign out</span>
-        </Button>
-      </form>
+      {/* On a phone the search gets its own full-width row — it is the
+          primary action of the whole application, not a header ornament. */}
+      <div className="px-4 pb-3 md:hidden">
+        <GlobalSearch />
+      </div>
     </header>
   );
 }
