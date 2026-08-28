@@ -72,6 +72,13 @@ export function ReminderRow({
 
   const overdue = row.bucket === "overdue";
 
+  /*
+   * size="sm" is h-7 — 28px. That is fine under a mouse and too small for a
+   * thumb, and this screen is used standing at the counter on a phone. 40px
+   * on small screens, back to compact once there is room for a pointer.
+   */
+  const action = "h-10 sm:h-8";
+
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
       <div className="min-w-0 flex-1">
@@ -130,6 +137,7 @@ export function ReminderRow({
       <div className="flex flex-wrap items-center gap-2">
         <Button
           size="sm"
+          className={action}
           render={
             <a
               href={reminderWhatsAppUrl(row.customerPhone, message)}
@@ -145,6 +153,7 @@ export function ReminderRow({
         <Button
           size="sm"
           variant="outline"
+          className={action}
           disabled={pending}
           onClick={() => act(completeReminder, `${row.label} marked done`)}
         >
@@ -155,6 +164,7 @@ export function ReminderRow({
         <Button
           size="sm"
           variant="ghost"
+          className={action}
           disabled={pending}
           onClick={() =>
             act(snoozeReminder, `Snoozed for ${SNOOZE_DAYS} days`)
@@ -166,7 +176,7 @@ export function ReminderRow({
         <Button
           size="sm"
           variant="ghost"
-          className="text-muted-foreground"
+          className={`${action} text-muted-foreground`}
           disabled={pending}
           onClick={() => act(dismissReminder, `Dismissed ${row.label}`)}
         >

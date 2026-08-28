@@ -28,7 +28,15 @@ export function AppHeader({ userName }: { userName: string }) {
             {userName}
           </span>
           <form action={signOutAction}>
-            <Button type="submit" variant="ghost" size="sm" aria-label="Sign out">
+            {/* 40px on a phone: size="sm" is h-7, which is a 28px target
+                for a thumb on the one control that ends the session. */}
+            <Button
+              type="submit"
+              variant="ghost"
+              size="sm"
+              className="h-10 sm:h-7"
+              aria-label="Sign out"
+            >
               <LogOut className="size-4" aria-hidden />
               <span className="hidden sm:inline">Sign out</span>
             </Button>

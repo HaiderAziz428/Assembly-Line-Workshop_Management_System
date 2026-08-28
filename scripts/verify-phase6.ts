@@ -17,7 +17,8 @@ let failed = 0;
 
 function check(label: string, ok: boolean, detail = "") {
   console.log(`  ${ok ? "PASS" : "FAIL"}  ${label}${detail ? ` — ${detail}` : ""}`);
-  ok ? passed++ : failed++;
+  if (ok) passed++;
+  else failed++;
 }
 
 async function main() {

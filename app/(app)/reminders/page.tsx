@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Reminders" };
 export const dynamic = "force-dynamic";
 
 export default async function RemindersPage() {
-  const [{ overdue, due, upcoming }, settings] = await Promise.all([
+  const [{ overdue, due, upcoming, truncated }, settings] = await Promise.all([
     listReminders(),
     getSettings(),
   ]);
@@ -57,6 +57,14 @@ export default async function RemindersPage() {
         with the customer&rsquo;s details already filled in, then send it
         yourself.
       </p>
+
+      {truncated ? (
+        <p className="mb-4 rounded-lg border border-amber-400 px-4 py-2 text-sm">
+          Showing the {total.toLocaleString("en-PK")} soonest. There are more
+          open reminders than fit on one screen — clear some of the overdue
+          ones and the rest will appear.
+        </p>
+      ) : null}
 
       {total === 0 ? (
         <Card className="p-8 text-center text-sm text-muted-foreground">

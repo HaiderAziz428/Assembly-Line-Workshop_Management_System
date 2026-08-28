@@ -359,10 +359,15 @@ export type ReminderRow = {
  * most recent: odometers are typed by hand and a slip of a digit should not
  * make a car appear to have travelled backwards.
  */
+/** Beyond this the page stops being a worklist and becomes a database dump. */
+const REMINDER_LIST_LIMIT = 1000;
+
 export async function listReminders(): Promise<{
   overdue: ReminderRow[];
   due: ReminderRow[];
   upcoming: ReminderRow[];
+  /** True when there are more open reminders than the page fetched. */
+  truncated: boolean;
 }> {
   await getCurrentUser();
 
@@ -410,7 +415,7 @@ export async function listReminders(): Promise<{
       sql`${reminders.dueDate} asc nulls last`,
       desc(reminders.createdAt),
     )
-    .limit(500);
+    .limit(REMINDER_LIST_LIMIT);
 
   const today = todayPK();
   const grouped: Record<ReminderBucket, ReminderRow[]> = {
@@ -431,7 +436,13 @@ export async function listReminders(): Promise<{
     grouped[bucket].push({ ...row, latestOdometerKm, bucket });
   }
 
-  return grouped;
+  /*
+   * Say so rather than silently dropping the tail. Sorted soonest-first, a
+   * cap eats the Upcoming group before anything else — so a workshop with a
+   * long backlog would see that section quietly vanish and have no way to
+   * know why.
+   */
+  return { ...grouped, truncated: rows.length === REMINDER_LIST_LIMIT };
 }
 
 /** The dashboard card: how many need contacting now. */

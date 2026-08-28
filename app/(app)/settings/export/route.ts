@@ -38,6 +38,23 @@ export const dynamic = "force-dynamic";
 /** Excel on a Windows machine reads UTF-8 as Latin-1 without a BOM. */
 const BOM = "﻿";
 
+/**
+ * Drizzle hands back the TypeScript property names; this export uses the
+ * database column names instead.
+ *
+ * The point of these files is to outlive the application. In five years the
+ * person reading them will have the schema, not this codebase, and
+ * `total_paisa` matching the column it came from is worth more than
+ * `totalPaisa` matching a property that no longer exists anywhere.
+ */
+function toColumnNames(row: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(row)) {
+    out[key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)] = value;
+  }
+  return out;
+}
+
 export async function GET() {
   // The whole business in one file, including every customer's phone
   // number. Owner-only.
@@ -75,7 +92,10 @@ export async function GET() {
     counts.push(`${name}: ${rows.length}`);
     // An empty table still gets a file, so its absence never has to be
     // interpreted as an export that went wrong.
-    zip.file(`${name}.csv`, BOM + (rows.length > 0 ? toCsv(rows) : ""));
+    zip.file(
+      `${name}.csv`,
+      BOM + (rows.length > 0 ? toCsv(rows.map(toColumnNames)) : ""),
+    );
   }
 
   const day = todayPK();

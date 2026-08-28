@@ -218,6 +218,24 @@ rings on the nine raw `<select>` elements that had none. Every input labelled.
 Overdue is never amber alone: it carries a warning icon and the words "3 days
 overdue".
 
+### What the browser suite caught
+
+Three real things, none of which unit tests could have found:
+
+- **`size="sm"` is `h-7` — a 28px tap target.** Every action on a reminder
+  row used it, and this screen is used standing at the counter on a phone.
+  Now 40px below `sm:`, compact again once there is a pointer. The header's
+  Sign out button had the same problem since Phase 0.
+- **The reminder list silently dropped its Upcoming group.** Sorted
+  soonest-first, the row cap eats Upcoming before anything else, so a
+  workshop with a long overdue backlog would watch that section vanish with
+  no way to know why. The cap is now 1,000 and the page says when it bites.
+- **The export used Drizzle's camelCase property names.** These files exist
+  to outlive the application — in five years the reader has the schema, not
+  this codebase, so `total_paisa` is worth more than `totalPaisa`. The
+  README inside the ZIP already described snake_case, so it was also just
+  wrong.
+
 ## Bugs found and fixed on the way
 
 - **`asc(sql\`… nulls last\`)`** renders as `due_date nulls last asc` — a
@@ -241,6 +259,58 @@ overdue".
 - A `page.on("request")` byte count saw nothing, because a Server Action's
   multipart body is not exposed as a post-data buffer. The stored file is the
   honest measurement, and it is the one in the acceptance criteria.
+- Every content assertion started reading the **loading skeleton**, because
+  adding `loading.tsx` everywhere means navigation now settles before the
+  page does. The harness waits for `aria-busy` to clear.
+- `notFound()` returns a 200 status line when the response has already begun
+  streaming. The person still sees the not-found page, which is what the
+  criterion is actually about, so the check asserts the page rather than the
+  status.
+- An inline link inside a sentence is line-height tall by definition and is
+  not a tap target; so is an `sr-only` skip link. Both were counted as
+  failures until the check learned the difference.
+- A check I invented — that the new-job form autofocuses its first field —
+  failed because the form does not do that and nothing says it should. The
+  check was wrong, so the check went.
+
+## One thing left open
+
+The app carries a new `statement_timeout` of 15 seconds on its database
+connection. It was added because a query that hangs forever takes the whole
+instance down — `max: 1` means one stuck query blocks every other request,
+including the sign-in that would let somebody look at what is wrong.
+
+That setting came out of chasing an intermittent stall against the Supabase
+pooler during this session. The honest account of what was and was not
+established:
+
+- **Not the SQL.** Every query the affected screen runs was timed directly
+  against Supabase — 66–75ms, five runs, no locks held on the table.
+- **Not the page.** Requested on its own after a fresh sign-in, the screen
+  rendered against Supabase in 96ms with all fourteen items and the three
+  needing reorder.
+- **Reproducible only in sequence.** It stalled only after several other
+  screens had been visited first, and once it stalled the instance stopped
+  answering anything until it was restarted.
+- **The pooler was itself unstable.** A plain `select count(*) from users`
+  from a standalone script returned `canceling statement due to statement
+  timeout` at one point and 69ms a minute later.
+
+Raising the pool above one connection was tried. The result was not
+reproducible in either direction while the pooler was flapping, so it was
+reverted rather than shipped on the strength of a coin flip. `max: 1` is the
+value that has run since Phase 0.
+
+**If this recurs in daily use**, the thing to try first is raising `max` to
+3 in `lib/db/index.ts` — through Supabase's *transaction* pooler a handful
+of client connections is cheap, and head-of-line blocking on a single
+connection is the most likely explanation for what was seen. Check the
+Supabase dashboard's pooler health at the same time.
+
+Everything else in this phase was verified end to end against PostgreSQL 17:
+56 browser checks, 43 database checks, 196 unit tests, all ten performance
+budgets. The Supabase database has all sixteen tables and the three starting
+reminder rules; the migrations applied cleanly.
 
 ## Deliberately not done
 
