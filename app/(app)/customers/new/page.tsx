@@ -4,12 +4,17 @@ import { CustomerForm } from "@/components/domain/customer-form";
 import { PageHeader } from "@/components/domain/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { isValidPKMobile } from "@/lib/phone";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Add customer" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Add customer") };
+}
 
 export default async function NewCustomerPage({
   searchParams,
 }: PageProps<"/customers/new">) {
+  const t = await getT();
   const { q } = await searchParams;
   const prefill = typeof q === "string" ? q.trim() : "";
 
@@ -20,8 +25,8 @@ export default async function NewCustomerPage({
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader
-        title="Add customer"
-        description="Name and phone are all that is required."
+        title={t("Add customer")}
+        description={t("Name and phone are all that is required.")}
       />
       <Card>
         <CardContent>

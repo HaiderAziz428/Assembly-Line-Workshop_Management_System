@@ -13,6 +13,7 @@ import {
   customers,
   job_cards,
   job_items,
+  stock_items,
   vehicles,
   type JobStatus,
 } from "@/lib/db/schema";
@@ -28,6 +29,7 @@ import {
   consumeForJob,
   returnToStock,
 } from "@/lib/stock-ledger";
+import { isAdminRole } from "@/lib/permissions";
 import { compensatingDelta } from "@/lib/stock";
 import {
   changeStatusSchema,
@@ -299,10 +301,37 @@ export async function addJobItem(
   if (!parsed.success) return { ok: false, ...issues(parsed.error) };
   const v = parsed.data;
 
+  const locked = await lockedMessage(v.jobCardId);
+  if (locked) return { ok: false, error: locked };
+
   const stockItemId =
     v.kind === "part" && v.partSource === "stock"
-      ? (formValue(formData, "stockItemId") ?? null)
+      ? (formValue(formData, "stockItemId") ?? "")
       : null;
+
+  let costPaisa = v.costPaisa ?? null;
+
+  if (stockItemId !== null) {
+    if (!uuidSchema.safeParse(stockItemId).success) {
+      return {
+        ok: false,
+        error: "Choose the item from the shelf list",
+        fieldErrors: { stockItemId: "Choose an item" },
+      };
+    }
+    const [shelf] = await db
+      .select({ lastCostPaisa: stock_items.lastCostPaisa })
+      .from(stock_items)
+      .where(and(eq(stock_items.id, stockItemId), isNull(stock_items.deletedAt)))
+      .limit(1);
+    if (!shelf) return { ok: false, error: "That shelf item no longer exists" };
+
+    // Employees never see shelf costs, so the margin is filled in here.
+    if (!isAdminRole(user.role) || costPaisa === null) {
+      costPaisa =
+        shelf.lastCostPaisa === null ? null : Number(shelf.lastCostPaisa);
+    }
+  }
 
   const [last] = await db
     .select({ max: sql<number>`coalesce(max(${job_items.sortOrder}), -1)::int` })
@@ -322,7 +351,7 @@ export async function addJobItem(
         stockItemId,
         qty: String(v.qty),
         unitPricePaisa: v.unitPricePaisa,
-        costPaisa: v.costPaisa ?? null,
+        costPaisa,
         discountPaisa: v.discountPaisa ?? 0,
         // Computed here and stored. The UI never sends this.
         lineTotalPaisa: lineTotalPaisa({
@@ -361,18 +390,41 @@ export async function updateJobItem(
 ): Promise<ItemActionResult> {
   const user = await getCurrentUser();
 
-  const parsed = updateJobItemSchema.safeParse({
-    ...itemValues(formData),
-    id: formValue(formData, "id"),
-  });
+  const admin = isAdminRole(user.role);
+  const raw = { ...itemValues(formData), id: formValue(formData, "id") };
+
+  // An employee's edit form has no cost to send back, because they cannot
+  // read it. Blank means "leave it as it was", or a market part would fail
+  // validation and its margin would be lost.
+  if (!admin && !raw.costPaisa?.trim() && uuidSchema.safeParse(raw.id).success) {
+    const [saved] = await db
+      .select({ costPaisa: job_items.costPaisa })
+      .from(job_items)
+      .where(eq(job_items.id, raw.id!))
+      .limit(1);
+    if (saved?.costPaisa != null) {
+      raw.costPaisa = String(Number(saved.costPaisa) / 100);
+    }
+  }
+
+  const parsed = updateJobItemSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, ...issues(parsed.error) };
   const v = parsed.data;
 
+  const locked = await lockedMessage(v.jobCardId);
+  if (locked) return { ok: false, error: locked };
+
   const [before] = await db
-    .select({ qty: job_items.qty, stockItemId: job_items.stockItemId })
+    .select({
+      qty: job_items.qty,
+      stockItemId: job_items.stockItemId,
+      costPaisa: job_items.costPaisa,
+    })
     .from(job_items)
-    .where(eq(job_items.id, v.id))
+    .where(and(eq(job_items.id, v.id), eq(job_items.jobCardId, v.jobCardId)))
     .limit(1);
+
+  if (!before) return { ok: false, error: "That line item no longer exists" };
 
   await db.transaction(async (tx) => {
     await tx
@@ -384,7 +436,11 @@ export async function updateJobItem(
         vendor: v.kind === "part" ? (v.vendor ?? null) : null,
         qty: String(v.qty),
         unitPricePaisa: v.unitPricePaisa,
-        costPaisa: v.costPaisa ?? null,
+        // A shelf part's cost comes from the shelf, not from an employee.
+        costPaisa:
+          !admin && before.stockItemId
+            ? before.costPaisa
+            : (v.costPaisa ?? null),
         discountPaisa: v.discountPaisa ?? 0,
         // Recomputed and rewritten on every edit.
         lineTotalPaisa: lineTotalPaisa({
@@ -398,7 +454,7 @@ export async function updateJobItem(
 
     // Changing a quantity writes the difference; the original movement is
     // never edited, so the ledger stays a record of what happened.
-    if (before?.stockItemId) {
+    if (before.stockItemId) {
       const delta = compensatingDelta(Number(before.qty), v.qty);
       if (delta !== null) {
         await adjustForJobLine(tx, {
@@ -430,18 +486,23 @@ export async function deleteJobItem(
     return { ok: false, error: "That line item no longer exists" };
   }
 
+  const locked = await lockedMessage(jobCardId);
+  if (locked) return { ok: false, error: locked };
+
   const [line] = await db
     .select({ qty: job_items.qty, stockItemId: job_items.stockItemId })
     .from(job_items)
-    .where(eq(job_items.id, id))
+    .where(and(eq(job_items.id, id), eq(job_items.jobCardId, jobCardId)))
     .limit(1);
+
+  if (!line) return { ok: false, error: "That line item no longer exists" };
 
   await db.transaction(async (tx) => {
     await tx.delete(job_items).where(eq(job_items.id, id));
 
     // The part goes back on the shelf as its own movement, not by unwinding
     // the one that took it off.
-    if (line?.stockItemId) {
+    if (line.stockItemId) {
       await returnToStock(tx, {
         stockItemId: line.stockItemId,
         qty: Number(line.qty),
@@ -482,6 +543,23 @@ export async function reorderJobItems(
 
   revalidatePath(`/jobs/${jobCardId}`);
   return { ok: true, data: undefined };
+}
+
+/**
+ * Delivered and cancelled cards are a record of what happened. The job page
+ * already hides the controls; this holds for a stale tab or a direct request.
+ */
+async function lockedMessage(jobCardId: string): Promise<string | null> {
+  const [job] = await db
+    .select({ status: job_cards.status })
+    .from(job_cards)
+    .where(and(eq(job_cards.id, jobCardId), isNull(job_cards.deletedAt)))
+    .limit(1);
+
+  if (!job) return "That job card no longer exists";
+  return job.status === "delivered" || job.status === "cancelled"
+    ? "This job card is closed and can no longer be changed"
+    : null;
 }
 
 async function touchJob(jobCardId: string) {
@@ -541,13 +619,14 @@ export type JobSummary = {
   customerName: string;
   customerPhone: string;
   itemCount: number;
-  totalPaisa: number;
+  /** Null for employees: totals across jobs add up to the revenue figures. */
+  totalPaisa: number | null;
 };
 
 /** The board: active work only. */
 /** Takes nothing: the board always shows every active card. */
 export async function listActiveJobs(): Promise<JobSummary[]> {
-  await getCurrentUser();
+  const user = await getCurrentUser();
 
   const rows = await db
     .select({ ...jobSummarySelect, ...itemAggregate })
@@ -562,12 +641,12 @@ export async function listActiveJobs(): Promise<JobSummary[]> {
     )
     .orderBy(asc(job_cards.receivedAt));
 
-  return rows.map(normaliseSummary);
+  return rows.map(normaliseSummary).map(forRole(user.role));
 }
 
 /** History: everything that has left the floor. */
 export async function listFinishedJobs(limit = 100): Promise<JobSummary[]> {
-  await getCurrentUser();
+  const user = await getCurrentUser();
   const rowCap = limitSchema.parse(limit);
 
   const rows = await db
@@ -584,8 +663,12 @@ export async function listFinishedJobs(limit = 100): Promise<JobSummary[]> {
     .orderBy(desc(job_cards.receivedAt))
     .limit(rowCap);
 
-  return rows.map(normaliseSummary);
+  return rows.map(normaliseSummary).map(forRole(user.role));
 }
+
+/** Removes the money before a summary can reach an employee's browser. */
+const forRole = (role: unknown) => (summary: JobSummary): JobSummary =>
+  isAdminRole(role) ? summary : { ...summary, totalPaisa: null };
 
 function normaliseSummary(r: Record<string, unknown>): JobSummary {
   return {
@@ -596,7 +679,7 @@ function normaliseSummary(r: Record<string, unknown>): JobSummary {
 }
 
 export async function getJobCard(id: string) {
-  await getCurrentUser();
+  const user = await getCurrentUser();
 
   const [row] = await db
     .select({
@@ -628,7 +711,14 @@ export async function getJobCard(id: string) {
     .where(eq(job_items.jobCardId, id))
     .orderBy(asc(job_items.sortOrder), asc(job_items.createdAt));
 
-  return { ...row, items };
+  // Stripped here, not in the page: anything a server component passes down
+  // ends up in the browser's payload even if it is never rendered.
+  return {
+    ...row,
+    items: isAdminRole(user.role)
+      ? items
+      : items.map((item) => ({ ...item, costPaisa: null })),
+  };
 }
 
 /** The last odometer reading for a vehicle, to prefill the next job card. */
@@ -664,9 +754,10 @@ export type HistoryEntry = JobSummary & {
 export async function getVehicleHistory(vehicleId: string): Promise<{
   entries: HistoryEntry[];
   visitCount: number;
-  totalSpendPaisa: number;
+  totalSpendPaisa: number | null;
 }> {
-  await getCurrentUser();
+  const user = await getCurrentUser();
+  const admin = isAdminRole(user.role);
 
   const rows = await db
     .select({ ...jobSummarySelect, ...itemAggregate })
@@ -680,7 +771,7 @@ export async function getVehicleHistory(vehicleId: string): Promise<{
 
   const summaries = rows.map(normaliseSummary);
   if (summaries.length === 0) {
-    return { entries: [], visitCount: 0, totalSpendPaisa: 0 };
+    return { entries: [], visitCount: 0, totalSpendPaisa: admin ? 0 : null };
   }
 
   const allItems = await db
@@ -707,12 +798,17 @@ export async function getVehicleHistory(vehicleId: string): Promise<{
   }
 
   return {
-    entries: summaries.map((s) => ({ ...s, items: byJob.get(s.id) ?? [] })),
+    entries: summaries.map((s) => ({
+      ...forRole(user.role)(s),
+      items: byJob.get(s.id) ?? [],
+    })),
     visitCount: summaries.length,
     // Cancelled work was never done, so it is not spend.
-    totalSpendPaisa: summaries
-      .filter((s) => s.status !== "cancelled")
-      .reduce((sum, s) => sum + s.totalPaisa, 0),
+    totalSpendPaisa: admin
+      ? summaries
+          .filter((s) => s.status !== "cancelled")
+          .reduce((sum, s) => sum + (s.totalPaisa ?? 0), 0)
+      : null,
   };
 }
 

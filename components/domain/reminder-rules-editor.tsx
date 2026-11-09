@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { deleteReminderRule, saveReminderRule } from "@/lib/actions/settings";
 import { REMINDER_TYPES, type ReminderRule } from "@/lib/db/schema";
 import { describeInterval, REMINDER_TYPE_LABEL } from "@/lib/reminders";
+import { useT } from "@/lib/i18n/client";
 
 /**
  * The rules that decide what a delivered job puts in the reminder list.
@@ -20,6 +21,7 @@ import { describeInterval, REMINDER_TYPE_LABEL } from "@/lib/reminders";
  * Multan, and changing that should not need a deploy.
  */
 export function ReminderRulesEditor({ rules }: { rules: ReminderRule[] }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [adding, setAdding] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -29,12 +31,12 @@ export function ReminderRulesEditor({ rules }: { rules: ReminderRule[] }) {
       const result = await saveReminderRule(formData);
       if (!result.ok) {
         setFieldErrors(result.fieldErrors ?? {});
-        toast.error(result.error);
+        toast.error(t(result.error));
         return;
       }
       setFieldErrors({});
       if (isNew) setAdding(false);
-      toast.success(isNew ? "Rule added" : "Rule saved");
+      toast.success(isNew ? t("Rule added") : t("Rule saved"));
     });
   }
 
@@ -42,10 +44,10 @@ export function ReminderRulesEditor({ rules }: { rules: ReminderRule[] }) {
     startTransition(async () => {
       const result = await deleteReminderRule(rule.id);
       if (!result.ok) {
-        toast.error(result.error);
+        toast.error(t(result.error));
         return;
       }
-      toast.success(`Removed the "${rule.label}" rule`);
+      toast.success(t("Removed the \"{0}\" rule", t(rule.label)));
     });
   }
 
@@ -58,12 +60,12 @@ export function ReminderRulesEditor({ rules }: { rules: ReminderRule[] }) {
               <input type="hidden" name="id" value={rule.id} />
 
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="secondary">{REMINDER_TYPE_LABEL[rule.type]}</Badge>
+                <Badge variant="secondary">{t(REMINDER_TYPE_LABEL[rule.type])}</Badge>
                 <span className="text-sm text-muted-foreground">
                   {describeInterval(rule.intervalKm, rule.intervalMonths)}
                 </span>
                 {rule.active === "no" ? (
-                  <Badge variant="outline">Off — raises nothing</Badge>
+                  <Badge variant="outline">{t("Off — raises nothing")}</Badge>
                 ) : null}
               </div>
 
@@ -71,7 +73,7 @@ export function ReminderRulesEditor({ rules }: { rules: ReminderRule[] }) {
 
               <div className="flex gap-2">
                 <Button type="submit" size="sm" variant="outline" disabled={pending}>
-                  Save
+                  {t("Save")}
                 </Button>
                 <Button
                   type="button"
@@ -82,7 +84,7 @@ export function ReminderRulesEditor({ rules }: { rules: ReminderRule[] }) {
                   onClick={() => remove(rule)}
                 >
                   <Trash2 className="size-4" aria-hidden="true" />
-                  Remove
+                  {t("Remove")}
                 </Button>
               </div>
             </form>
@@ -92,8 +94,7 @@ export function ReminderRulesEditor({ rules }: { rules: ReminderRule[] }) {
 
       {rules.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No rules. Delivering a job will not offer any reminders until you add
-          one.
+          {t("No rules. Delivering a job will not offer any reminders until you add one.")}
         </p>
       ) : null}
 
@@ -105,7 +106,7 @@ export function ReminderRulesEditor({ rules }: { rules: ReminderRule[] }) {
           <RuleFields fieldErrors={fieldErrors} />
           <div className="flex gap-2">
             <Button type="submit" size="sm" disabled={pending}>
-              {pending ? "Adding…" : "Add rule"}
+              {pending ? t("Adding…") : t("Add rule")}
             </Button>
             <Button
               type="button"
@@ -113,7 +114,7 @@ export function ReminderRulesEditor({ rules }: { rules: ReminderRule[] }) {
               variant="ghost"
               onClick={() => setAdding(false)}
             >
-              Cancel
+              {t("Cancel")}
             </Button>
           </div>
         </form>
@@ -126,7 +127,7 @@ export function ReminderRulesEditor({ rules }: { rules: ReminderRule[] }) {
           onClick={() => setAdding(true)}
         >
           <Plus className="size-4" aria-hidden="true" />
-          Add rule
+          {t("Add rule")}
         </Button>
       )}
     </div>
@@ -140,6 +141,7 @@ function RuleFields({
   rule?: ReminderRule;
   fieldErrors: Record<string, string>;
 }) {
+  const t = useT();
   // Ids must be unique across every rule form on the page, or a label would
   // focus the first rule's input whichever row was clicked.
   const uid = rule?.id ?? "new";
@@ -148,7 +150,7 @@ function RuleFields({
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
       <div className="space-y-1.5">
         <Label htmlFor={`matchText-${uid}`} className="text-xs">
-          When a job mentions
+          {t("When a job mentions")}
         </Label>
         <Input
           id={`matchText-${uid}`}
@@ -156,7 +158,7 @@ function RuleFields({
           required
           maxLength={40}
           className="h-10"
-          placeholder="oil"
+          placeholder={t("oil")}
           defaultValue={rule?.matchText ?? ""}
           aria-invalid={Boolean(fieldErrors.matchText) || undefined}
         />
@@ -164,7 +166,7 @@ function RuleFields({
 
       <div className="space-y-1.5">
         <Label htmlFor={`label-${uid}`} className="text-xs">
-          Remind about
+          {t("Remind about")}
         </Label>
         <Input
           id={`label-${uid}`}
@@ -172,20 +174,20 @@ function RuleFields({
           required
           maxLength={80}
           className="h-10"
-          placeholder="Engine oil change"
+          placeholder={t("Engine oil change")}
           defaultValue={rule?.label ?? ""}
         />
       </div>
 
       <div className="space-y-1.5">
         <Label htmlFor={`intervalKm-${uid}`} className="text-xs">
-          After km
+          {t("After km")}
         </Label>
         <Input
           id={`intervalKm-${uid}`}
           name="intervalKm"
           inputMode="numeric"
-          className="h-10 text-right tabular-nums"
+          className="h-10 text-end tabular-nums"
           placeholder="5000"
           defaultValue={rule?.intervalKm ?? ""}
           aria-invalid={Boolean(fieldErrors.intervalKm) || undefined}
@@ -194,13 +196,13 @@ function RuleFields({
 
       <div className="space-y-1.5">
         <Label htmlFor={`intervalMonths-${uid}`} className="text-xs">
-          Or months
+          {t("Or months")}
         </Label>
         <Input
           id={`intervalMonths-${uid}`}
           name="intervalMonths"
           inputMode="numeric"
-          className="h-10 text-right tabular-nums"
+          className="h-10 text-end tabular-nums"
           placeholder="6"
           defaultValue={rule?.intervalMonths ?? ""}
           aria-invalid={Boolean(fieldErrors.intervalMonths) || undefined}
@@ -209,7 +211,7 @@ function RuleFields({
 
       <div className="space-y-1.5">
         <Label htmlFor={`type-${uid}`} className="text-xs">
-          Type
+          {t("Type")}
         </Label>
         <select
           id={`type-${uid}`}
@@ -217,9 +219,9 @@ function RuleFields({
           defaultValue={rule?.type ?? "service"}
           className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          {REMINDER_TYPES.map((t) => (
-            <option key={t} value={t}>
-              {REMINDER_TYPE_LABEL[t]}
+          {REMINDER_TYPES.map((type) => (
+            <option key={type} value={type}>
+              {t(REMINDER_TYPE_LABEL[type])}
             </option>
           ))}
         </select>
@@ -227,7 +229,7 @@ function RuleFields({
 
       <div className="space-y-1.5 sm:col-span-2 lg:col-span-5">
         <Label htmlFor={`active-${uid}`} className="text-xs">
-          Status
+          {t("Status")}
         </Label>
         <select
           id={`active-${uid}`}
@@ -235,14 +237,14 @@ function RuleFields({
           defaultValue={rule?.active ?? "yes"}
           className="h-10 w-full max-w-xs rounded-lg border border-input bg-background px-3 text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          <option value="yes">On — offer this on delivery</option>
-          <option value="no">Off — keep the rule, raise nothing</option>
+          <option value="yes">{t("On — offer this on delivery")}</option>
+          <option value="no">{t("Off — keep the rule, raise nothing")}</option>
         </select>
       </div>
 
       {fieldErrors.intervalKm ? (
         <p role="alert" className="text-sm text-destructive lg:col-span-5">
-          {fieldErrors.intervalKm}
+          {t(fieldErrors.intervalKm)}
         </p>
       ) : null}
     </div>

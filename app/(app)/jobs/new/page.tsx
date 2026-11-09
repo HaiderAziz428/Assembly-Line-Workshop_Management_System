@@ -6,8 +6,12 @@ import { Card, CardContent } from "@/components/ui/card";
 import { lastOdometer } from "@/lib/actions/jobs";
 import { getVehicle } from "@/lib/actions/vehicles";
 import { PK_TIMEZONE } from "@/lib/dates";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "New job card" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("New job card") };
+}
 
 /**
  * Today at 18:00 in Multan, as the value a `datetime-local` input wants.
@@ -26,6 +30,7 @@ function defaultPromisedAt(): string {
 export default async function NewJobPage({
   searchParams,
 }: PageProps<"/jobs/new">) {
+  const t = await getT();
   const { vehicleId } = await searchParams;
   const id = typeof vehicleId === "string" ? vehicleId : undefined;
 
@@ -35,8 +40,8 @@ export default async function NewJobPage({
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader
-        title="New job card"
-        description="Find the car, then record what the customer reported."
+        title={t("New job card")}
+        description={t("Find the car, then record what the customer reported.")}
       />
       <Card>
         <CardContent>

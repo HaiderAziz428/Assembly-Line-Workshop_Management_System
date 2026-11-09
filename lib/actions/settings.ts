@@ -1,5 +1,6 @@
 "use server";
 
+import { signIn } from "@/lib/auth";
 import { compare, hash } from "bcryptjs";
 import { eq, sql } from "drizzle-orm";
 import { revalidatePath, updateTag } from "next/cache";
@@ -256,9 +257,19 @@ export async function changePassword(
     })
     .where(eq(users.id, user.id));
 
+  // The new hash ends every session issued under the old password, which is
+  // the point on any other device. This one is signed straight back in.
+  try {
+    await signIn("credentials", {
+      email: user.email,
+      password: parsed.data.newPassword,
+      redirect: false,
+    });
+  } catch {
+    // The password has changed either way; the next click asks them to sign in.
+  }
+
   revalidatePath("/settings");
-  // The existing JWT stays valid on purpose. Signing the counter out of a
-  // session it is standing in front of, for a password it just chose
-  // itself, would be a hostile way to end this.
+  revalidatePath("/account");
   return { ok: true, data: undefined };
 }

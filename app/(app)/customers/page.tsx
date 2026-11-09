@@ -7,12 +7,17 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { listCustomers } from "@/lib/actions/customers";
 import { formatPhone } from "@/lib/phone";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Customers" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Customers") };
+}
 
 export default async function CustomersPage({
   searchParams,
 }: PageProps<"/customers">) {
+  const t = await getT();
   const { page } = await searchParams;
   const current = Number(typeof page === "string" ? page : "1") || 1;
 
@@ -22,11 +27,9 @@ export default async function CustomersPage({
     <>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <PageHeader
-          title="Customers"
+          title={t("Customers")}
           description={
-            total === 0
-              ? "No customers yet."
-              : `${total} ${total === 1 ? "customer" : "customers"}, most recently active first.`
+            total === 0 ? t("No customers yet.") : t("{0} {1}, most recently active first.", total, total === 1 ? t("customer") : t("customers"))
           }
         />
         <Button
@@ -35,13 +38,13 @@ export default async function CustomersPage({
           render={<Link href="/customers/new" />}
         >
           <Plus className="size-4" aria-hidden />
-          Add customer
+          {t("Add customer")}
         </Button>
       </div>
 
       {rows.length === 0 ? (
         <Card className="p-8 text-center text-sm text-muted-foreground">
-          No customers yet. Add the first one as the car arrives.
+          {t("No customers yet. Add the first one as the car arrives.")}
         </Card>
       ) : (
         <Card className="overflow-hidden p-0">
@@ -63,8 +66,8 @@ export default async function CustomersPage({
                   <span className="hidden w-40 shrink-0 text-sm text-muted-foreground tabular-nums sm:block">
                     {formatPhone(c.phone)}
                   </span>
-                  <span className="w-24 shrink-0 text-right text-sm text-muted-foreground">
-                    {c.vehicleCount} {c.vehicleCount === 1 ? "vehicle" : "vehicles"}
+                  <span className="w-24 shrink-0 text-end text-sm text-muted-foreground">
+                    {c.vehicleCount} {c.vehicleCount === 1 ? t("vehicle") : t("vehicles")}
                   </span>
                 </Link>
               </li>
@@ -76,16 +79,16 @@ export default async function CustomersPage({
       {pageCount > 1 ? (
         <nav
           className="mt-4 flex items-center justify-between"
-          aria-label="Pagination"
+          aria-label={t("Pagination")}
         >
           <PageLink page={current - 1} disabled={current <= 1}>
-            Previous
+            {t("Previous")}
           </PageLink>
           <span className="text-sm text-muted-foreground">
-            Page {current} of {pageCount}
+            {t("Page {0} of {1}", current, pageCount)}
           </span>
           <PageLink page={current + 1} disabled={current >= pageCount}>
-            Next
+            {t("Next")}
           </PageLink>
         </nav>
       ) : null}
@@ -104,13 +107,13 @@ function PageLink({
 }) {
   if (disabled) {
     return (
-      <span className="text-sm text-muted-foreground opacity-40">{children}</span>
+      <span className="inline-flex min-h-11 items-center text-sm text-muted-foreground opacity-40">{children}</span>
     );
   }
   return (
     <Link
       href={`/customers?page=${page}`}
-      className="text-sm font-medium underline underline-offset-4"
+      className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
     >
       {children}
     </Link>

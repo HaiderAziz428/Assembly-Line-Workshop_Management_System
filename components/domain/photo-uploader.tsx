@@ -23,6 +23,7 @@ import {
   SUGGESTED_ANGLES,
   isAcceptedType,
 } from "@/lib/photos";
+import { useT } from "@/lib/i18n/client";
 
 /**
  * Photograph the car at drop-off.
@@ -46,6 +47,7 @@ export function PhotoUploader({
   /** Deleting evidence is owner-only; the button is hidden otherwise. */
   canDelete: boolean;
 }) {
+  const t = useT();
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -98,12 +100,12 @@ export function PhotoUploader({
     const room = MAX_PHOTOS_PER_JOB - photos.length;
     const chosen = Array.from(files).slice(0, room);
     if (files.length > room) {
-      toast.warning(`Only ${room} more will fit on this job card`);
+      toast.warning(t("Only {0} more will fit on this job card", room));
     }
 
     for (const file of chosen) {
       if (!isAcceptedType(file.type)) {
-        toast.error(`${file.name} is not an image`);
+        toast.error(t("{0} is not an image", file.name));
         continue;
       }
 
@@ -118,15 +120,15 @@ export function PhotoUploader({
 
         const result = await uploadJobPhoto(fd);
         if (!result.ok) {
-          toast.error(result.error);
+          toast.error(t(result.error));
           continue;
         }
         toast.success(
-          `Saved — ${formatBytes(file.size)} became ${formatBytes(result.data.bytes)}`,
+          t("Saved — {0} became {1}", formatBytes(file.size), formatBytes(result.data.bytes)),
         );
       } catch (error) {
         toast.error(
-          error instanceof Error ? error.message : "Could not add that photo",
+          error instanceof Error ? t(error.message) : t("Could not add that photo"),
         );
       } finally {
         setBusy(null);
@@ -141,11 +143,11 @@ export function PhotoUploader({
     startTransition(async () => {
       const result = await deleteJobPhoto(photo.id);
       if (!result.ok) {
-        toast.error(result.error);
+        toast.error(t(result.error));
         return;
       }
       setViewing(null);
-      toast.success("Photo deleted");
+      toast.success(t("Photo deleted"));
       router.refresh();
     });
   }
@@ -154,9 +156,7 @@ export function PhotoUploader({
     <div className="space-y-4">
       {photos.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No photos on this job card. Four at drop-off —{" "}
-          {SUGGESTED_ANGLES.join(", ").toLowerCase()} — is what settles an
-          argument about a mark nobody remembers making.
+          {t("No photos on this job card. Four at drop-off — {0} — is what settles an argument about a mark nobody remembers making.", SUGGESTED_ANGLES.join(", ").toLowerCase())}
         </p>
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -165,7 +165,7 @@ export function PhotoUploader({
               <button
                 type="button"
                 onClick={() => setViewing(photo)}
-                className="block w-full overflow-hidden rounded-lg border text-left transition-colors hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="block w-full overflow-hidden rounded-lg border text-start transition-colors hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 {/* Not next/image: these are private blobs served from a
                     route the optimiser cannot reach, and a 1600px JPEG is
@@ -173,12 +173,12 @@ export function PhotoUploader({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={photo.url}
-                  alt={photo.caption ?? `${PHOTO_KIND_LABEL[photo.kind]} photo`}
+                  alt={photo.caption ?? t("{0} photo", t(PHOTO_KIND_LABEL[photo.kind]))}
                   loading="lazy"
                   className="aspect-4/3 w-full bg-muted object-cover"
                 />
                 <span className="block px-2 py-1.5 text-[11px] text-muted-foreground">
-                  {PHOTO_KIND_LABEL[photo.kind]}
+                  {t(PHOTO_KIND_LABEL[photo.kind])}
                   {photo.bytes ? ` · ${formatBytes(photo.bytes)}` : ""}
                 </span>
               </button>
@@ -189,7 +189,7 @@ export function PhotoUploader({
 
       <div className="flex flex-wrap items-center gap-3">
         <label htmlFor="photo-kind" className="sr-only">
-          What these photos are of
+          {t("What these photos are of")}
         </label>
         <select
           id="photo-kind"
@@ -199,7 +199,7 @@ export function PhotoUploader({
         >
           {(Object.keys(PHOTO_KIND_LABEL) as PhotoKind[]).map((k) => (
             <option key={k} value={k}>
-              {PHOTO_KIND_LABEL[k]}
+              {t(PHOTO_KIND_LABEL[k])}
             </option>
           ))}
         </select>
@@ -230,13 +230,11 @@ export function PhotoUploader({
           ) : (
             <Camera className="size-4" aria-hidden="true" />
           )}
-          {busy ? "Compressing…" : "Add photos"}
+          {busy ? t("Compressing…") : t("Add photos")}
         </Button>
 
         <span className="text-xs text-muted-foreground">
-          {full
-            ? `${MAX_PHOTOS_PER_JOB} of ${MAX_PHOTOS_PER_JOB} — delete one to add another`
-            : `${photos.length} of ${MAX_PHOTOS_PER_JOB} · resized before sending, so they upload on mobile data`}
+          {full ? t("{0} of {1} — delete one to add another", MAX_PHOTOS_PER_JOB, MAX_PHOTOS_PER_JOB) : t("{0} of {1} · resized before sending, so they upload on mobile data", photos.length, MAX_PHOTOS_PER_JOB)}
         </span>
       </div>
 
@@ -244,7 +242,7 @@ export function PhotoUploader({
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>
-              {viewing ? PHOTO_KIND_LABEL[viewing.kind] : "Photo"}
+              {viewing ? t(PHOTO_KIND_LABEL[viewing.kind]) : t("Photo")}
               {viewing?.caption ? ` — ${viewing.caption}` : ""}
             </DialogTitle>
           </DialogHeader>
@@ -254,7 +252,7 @@ export function PhotoUploader({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={viewing.url}
-                alt={viewing.caption ?? "Vehicle photo"}
+                alt={viewing.caption ?? t("Vehicle photo")}
                 className="max-h-[70vh] w-full rounded-lg object-contain"
               />
               {canDelete ? (
@@ -266,7 +264,7 @@ export function PhotoUploader({
                   onClick={() => remove(viewing)}
                 >
                   <Trash2 className="size-4" aria-hidden="true" />
-                  Delete this photo
+                  {t("Delete this photo")}
                 </Button>
               ) : null}
             </>

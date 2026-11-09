@@ -2,7 +2,7 @@
 
 import { unstable_cache } from "next/cache";
 
-import { getCurrentUser } from "@/lib/auth-guard";
+import { ADMIN_ROLES, requireUser } from "@/lib/auth-guard";
 import {
   basisSchema,
   customRangeSchema,
@@ -56,14 +56,14 @@ const operationsStats = cached("operations-stats", getOperationsStats);
 const dashboardData = cached("dashboard", getDashboardData);
 
 export async function fetchRevenueByDay(period: Period): Promise<DayRow[]> {
-  await getCurrentUser();
+  await requireUser(ADMIN_ROLES);
   return revenueByDay(periodSchema.parse(period) as Period);
 }
 
 export async function fetchRevenueSummary(
   period: Period,
 ): Promise<RevenueSummary> {
-  await getCurrentUser();
+  await requireUser(ADMIN_ROLES);
   return revenueSummary(periodSchema.parse(period) as Period);
 }
 
@@ -71,7 +71,7 @@ export async function fetchProfitSummary(
   period: Period,
   basis: RevenueBasis,
 ): Promise<ProfitSummary> {
-  await getCurrentUser();
+  await requireUser(ADMIN_ROLES);
   return profitSummary(
     periodSchema.parse(period) as Period,
     basisSchema.parse(basis),
@@ -80,20 +80,20 @@ export async function fetchProfitSummary(
 
 /** Takes nothing: ageing is always measured against today. */
 export async function fetchReceivablesAgeing(): Promise<AgeingRow[]> {
-  await getCurrentUser();
+  await requireUser(ADMIN_ROLES);
   return receivablesAgeing();
 }
 
 export async function fetchOperationsStats(
   period: Period,
 ): Promise<OperationsStats> {
-  await getCurrentUser();
+  await requireUser(ADMIN_ROLES);
   return operationsStats(periodSchema.parse(period) as Period);
 }
 
 /** The landing screen. Every figure here links to the list behind it. */
 export async function fetchDashboard(): Promise<DashboardData> {
-  await getCurrentUser();
+  await requireUser(ADMIN_ROLES);
 
   const today = todayPK();
   const weekFrom = startOfWeek(today);
@@ -114,7 +114,7 @@ export async function resolveReportPeriod(
   key: PeriodKey,
   custom?: { from?: string; to?: string },
 ): Promise<Period> {
-  await getCurrentUser();
+  await requireUser(ADMIN_ROLES);
   return resolvePeriod(
     periodKeySchema.parse(key),
     customRangeSchema.parse(custom ?? {}),

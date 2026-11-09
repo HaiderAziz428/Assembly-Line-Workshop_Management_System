@@ -20,6 +20,7 @@ import { voidInvoice } from "@/lib/actions/invoices";
 import { whatsappMessage } from "@/lib/invoices";
 import { WORKSHOP_NAME, WORKSHOP_PHONE } from "@/lib/navigation";
 import { toWhatsAppNumber } from "@/lib/phone";
+import { useT } from "@/lib/i18n/client";
 
 export function InvoiceActions({
   invoiceId,
@@ -31,6 +32,7 @@ export function InvoiceActions({
   totalPaisa,
   paidPaisa,
   voided,
+  canVoid,
 }: {
   invoiceId: string;
   invoiceNo: string;
@@ -41,7 +43,9 @@ export function InvoiceActions({
   totalPaisa: number;
   paidPaisa: number;
   voided: boolean;
+  canVoid: boolean;
 }) {
+  const t = useT();
   const router = useRouter();
   const [sharing, setSharing] = useState(false);
   const [voidOpen, setVoidOpen] = useState(false);
@@ -101,7 +105,7 @@ export function InvoiceActions({
     } catch (err) {
       // The user dismissing the share sheet is not an error.
       if ((err as Error)?.name !== "AbortError") {
-        toast.error("Could not open WhatsApp");
+        toast.error(t("Could not open WhatsApp"));
       }
     } finally {
       setSharing(false);
@@ -117,11 +121,11 @@ export function InvoiceActions({
 
       const result = await voidInvoice(fd);
       if (!result.ok) {
-        setVoidError(result.error);
+        setVoidError(t(result.error));
         return;
       }
       setVoidOpen(false);
-      toast.success(`${invoiceNo} voided`);
+      toast.success(t("{0} voided", invoiceNo));
       router.refresh();
     });
   }
@@ -130,52 +134,49 @@ export function InvoiceActions({
     <>
       <Button type="button" onClick={sendOnWhatsApp} disabled={sharing}>
         <MessageCircle className="size-4" aria-hidden />
-        {sharing ? "Preparing…" : "Send on WhatsApp"}
+        {sharing ? t("Preparing…") : t("Send on WhatsApp")}
       </Button>
 
-      {!voided ? (
+      {canVoid && !voided ? (
         <Button
           type="button"
           variant="destructive"
           onClick={() => setVoidOpen(true)}
         >
           <Ban className="size-4" aria-hidden />
-          Void
+          {t("Void")}
         </Button>
       ) : null}
 
       <Dialog open={voidOpen} onOpenChange={setVoidOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Void {invoiceNo}?</DialogTitle>
+            <DialogTitle>{t("Void {0}?", invoiceNo)}</DialogTitle>
             <DialogDescription>
-              The invoice stays visible and keeps its number — hiding it would
-              make the numbering look tampered with. It drops out of
-              receivables and can no longer take payments. To correct a
-              mistake, void this and issue a new invoice.
+              {t("The invoice stays visible and keeps its number — hiding it would make the numbering look tampered with. It drops out of receivables and can no longer take payments. To correct a mistake, void this and issue a new invoice.")}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-2">
-            <Label htmlFor="void-reason">Reason</Label>
+            <Label htmlFor="void-reason">{t("Reason")}</Label>
             <Textarea
               id="void-reason"
               rows={3}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Wrong vehicle on the job card"
+              placeholder={t("Wrong vehicle on the job card")}
               autoFocus
             />
             {voidError ? (
               <p role="alert" className="text-sm text-destructive">
-                {voidError}
+                {t(voidError)}
               </p>
             ) : null}
           </div>
 
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => setVoidOpen(false)}>
-              Keep it
+              {t("Keep it")}
             </Button>
             <Button
               type="button"
@@ -183,7 +184,7 @@ export function InvoiceActions({
               onClick={confirmVoid}
               disabled={pending}
             >
-              {pending ? "Voiding…" : "Void invoice"}
+              {pending ? t("Voiding…") : t("Void invoice")}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth-guard";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -19,8 +20,12 @@ import { fetchDashboard } from "@/lib/actions/reports";
 import { getCurrentUser } from "@/lib/auth-guard";
 import { formatPKR } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Dashboard" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Dashboard") };
+}
 
 /**
  * The landing screen.
@@ -31,6 +36,8 @@ export const metadata: Metadata = { title: "Dashboard" };
  * money in, cars on the floor, money owed.
  */
 export default async function DashboardPage() {
+  const t = await getT();
+  await requireAdminPage();
   const [user, d, remindersDue] = await Promise.all([
     getCurrentUser(),
     fetchDashboard(),
@@ -40,8 +47,8 @@ export default async function DashboardPage() {
   return (
     <>
       <PageHeader
-        title={`Good day, ${user.name}`}
-        description="Everything here is a link. Tap a number to see what is behind it."
+        title={t("Good day, {0}", user.name)}
+        description={t("Everything here is a link. Tap a number to see what is behind it.")}
       />
 
       <div className="space-y-4">
@@ -50,18 +57,18 @@ export default async function DashboardPage() {
           <CardContent className="divide-y divide-border p-0">
             <Row
               href="/reports?tab=revenue&period=today"
-              label="Collected today"
+              label={t("Collected today")}
               value={formatPKR(d.collectedTodayPaisa)}
               big
             />
             <Row
               href="/reports?tab=revenue&period=week"
-              label="Collected this week"
+              label={t("Collected this week")}
               value={formatPKR(d.collectedWeekPaisa)}
               note={
                 d.weekChange === null
-                  ? "no last week to compare"
-                  : `${d.weekChange >= 0 ? "+" : ""}${d.weekChange}% vs last week`
+                  ? t("no last week to compare")
+                  : t("{0}{1}% vs last week", d.weekChange >= 0 ? "+" : "", d.weekChange)
               }
               noteTone={
                 d.weekChange === null
@@ -79,19 +86,19 @@ export default async function DashboardPage() {
           <CardContent className="divide-y divide-border p-0">
             <Row
               href="/jobs"
-              label="In the workshop"
+              label={t("In the workshop")}
               value={`${d.inShop} ${d.inShop === 1 ? "car" : "cars"}`}
               icon={<Car className="size-4" aria-hidden />}
             />
             <Row
               href="/jobs"
-              label="Ready for collection"
+              label={t("Ready for collection")}
               value={`${d.readyForPickup} ${d.readyForPickup === 1 ? "car" : "cars"}`}
               icon={<CheckCircle2 className="size-4" aria-hidden />}
             />
             <Row
               href="/jobs"
-              label="Overdue"
+              label={t("Overdue")}
               value={`${d.overdue} ${d.overdue === 1 ? "car" : "cars"}`}
               icon={<AlertTriangle className="size-4" aria-hidden />}
               tone={d.overdue > 0 ? "warn" : undefined}
@@ -104,9 +111,9 @@ export default async function DashboardPage() {
           <CardContent className="p-0">
             <Row
               href="/reports?tab=receivables"
-              label="Outstanding"
+              label={t("Outstanding")}
               value={formatPKR(d.outstandingPaisa)}
-              note={`${d.outstandingCount} unpaid ${d.outstandingCount === 1 ? "invoice" : "invoices"}`}
+              note={t("{0} unpaid {1}", d.outstandingCount, d.outstandingCount === 1 ? t("invoice") : t("invoices"))}
               icon={<Receipt className="size-4" aria-hidden />}
               tone={d.outstandingPaisa > 0 ? "bad" : undefined}
               big
@@ -124,9 +131,9 @@ export default async function DashboardPage() {
             <CardContent className="p-0">
               <Row
                 href="/reminders"
-                label="Reminders to send"
-                value={`${remindersDue} ${remindersDue === 1 ? "customer" : "customers"}`}
-                note="due a service — tap to open WhatsApp"
+                label={t("Reminders to send")}
+                value={`${remindersDue} ${remindersDue === 1 ? t("customer") : t("customers")}`}
+                note={t("due a service — tap to open WhatsApp")}
                 icon={<Bell className="size-4" aria-hidden />}
               />
             </CardContent>
@@ -138,9 +145,9 @@ export default async function DashboardPage() {
             <CardContent className="p-0">
               <Row
                 href="/stock/alerts"
-                label="Low stock"
-                value={`${d.lowStockCount} ${d.lowStockCount === 1 ? "item" : "items"}`}
-                note="check before the next market run"
+                label={t("Low stock")}
+                value={`${d.lowStockCount} ${d.lowStockCount === 1 ? t("item") : t("items")}`}
+                note={t("check before the next market run")}
                 icon={<Package className="size-4" aria-hidden />}
                 tone="warn"
               />
@@ -150,15 +157,15 @@ export default async function DashboardPage() {
 
         <Button size="lg" className="h-12 w-full" render={<Link href="/jobs/new" />}>
           <Plus className="size-4" aria-hidden />
-          New job card
+          {t("New job card")}
         </Button>
 
         <div className="flex flex-wrap gap-2 pt-2">
-          <QuickLink href="/reminders">Reminders</QuickLink>
-          <QuickLink href="/reports?tab=profit">Profit</QuickLink>
-          <QuickLink href="/expenses">Expenses</QuickLink>
-          <QuickLink href="/invoices">Invoices</QuickLink>
-          <QuickLink href="/stock">Stock</QuickLink>
+          <QuickLink href="/reminders">{t("Reminders")}</QuickLink>
+          <QuickLink href="/reports?tab=profit">{t("Profit")}</QuickLink>
+          <QuickLink href="/expenses">{t("Expenses")}</QuickLink>
+          <QuickLink href="/invoices">{t("Invoices")}</QuickLink>
+          <QuickLink href="/stock">{t("Stock")}</QuickLink>
         </div>
       </div>
     </>

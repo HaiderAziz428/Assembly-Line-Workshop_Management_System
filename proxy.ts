@@ -1,6 +1,7 @@
 import NextAuth from "next-auth";
 
 import { authConfig } from "@/lib/auth.config";
+import { homePathFor, isAdminOnlyPath, isAdminRole } from "@/lib/permissions";
 
 /**
  * Protects everything under `(app)/`, redirecting to `/login`.
@@ -30,11 +31,27 @@ export default auth((req) => {
     return Response.redirect(url);
   }
 
+  const role = req.auth?.user?.role;
+
   // Only the login page bounces a signed-in user away. The public invoice
   // link must keep working for staff too — they open it to check what the
   // customer is looking at.
-  if (isSignedIn && pathname.startsWith("/login")) {
-    return Response.redirect(new URL("/dashboard", req.nextUrl.origin));
+  //
+  // `expired` is the server saying this cookie no longer counts: the account
+  // was removed or its password changed. Bouncing that visit away would loop
+  // forever between here and the app layout.
+  if (
+    isSignedIn &&
+    pathname.startsWith("/login") &&
+    !req.nextUrl.searchParams.has("expired")
+  ) {
+    return Response.redirect(new URL(homePathFor(role), req.nextUrl.origin));
+  }
+
+  // A convenience using the role in the cookie. The pages and actions check
+  // the database themselves.
+  if (isSignedIn && !isAdminRole(role) && isAdminOnlyPath(pathname)) {
+    return Response.redirect(new URL(homePathFor(role), req.nextUrl.origin));
   }
 
   return undefined;

@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { updateWorkshopSettings } from "@/lib/actions/settings";
 import type { ResolvedSettings } from "@/lib/settings";
+import { useT } from "@/lib/i18n/client";
+import { rich } from "@/lib/i18n/rich";
 
 /**
  * The workshop's own details.
@@ -21,6 +23,7 @@ export function WorkshopSettingsForm({
 }: {
   settings: ResolvedSettings;
 }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -29,11 +32,11 @@ export function WorkshopSettingsForm({
       const result = await updateWorkshopSettings(formData);
       if (!result.ok) {
         setFieldErrors(result.fieldErrors ?? {});
-        toast.error(result.error);
+        toast.error(t(result.error));
         return;
       }
       setFieldErrors({});
-      toast.success("Workshop details saved — new invoices will use them");
+      toast.success(t("Workshop details saved — new invoices will use them"));
     });
   }
 
@@ -42,7 +45,7 @@ export function WorkshopSettingsForm({
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="workshopName">
-            Name <span className="text-muted-foreground">(required)</span>
+            {rich(t("Name {0}"), <span className="text-muted-foreground">{t("(required)")}</span>)}
           </Label>
           <Input
             id="workshopName"
@@ -57,29 +60,29 @@ export function WorkshopSettingsForm({
           />
           {fieldErrors.workshopName ? (
             <p id="workshopName-error" role="alert" className="text-sm text-destructive">
-              {fieldErrors.workshopName}
+              {t(fieldErrors.workshopName)}
             </p>
           ) : null}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="workshopTrade">Trade line</Label>
+          <Label htmlFor="workshopTrade">{t("Trade line")}</Label>
           <Input
             id="workshopTrade"
             name="workshopTrade"
             className="h-11"
-            placeholder="Auto Repair"
+            placeholder={t("Auto Repair")}
             defaultValue={settings.workshopTrade}
           />
           <p className="text-xs text-muted-foreground">
-            The small line under the name on the invoice.
+            {t("The small line under the name on the invoice.")}
           </p>
         </div>
       </div>
 
       <div className="space-y-2">
         <Label htmlFor="workshopAddress">
-          Address <span className="text-muted-foreground">(required)</span>
+          {rich(t("Address {0}"), <span className="text-muted-foreground">{t("(required)")}</span>)}
         </Label>
         <Input
           id="workshopAddress"
@@ -94,14 +97,14 @@ export function WorkshopSettingsForm({
         />
         {fieldErrors.workshopAddress ? (
           <p id="workshopAddress-error" role="alert" className="text-sm text-destructive">
-            {fieldErrors.workshopAddress}
+            {t(fieldErrors.workshopAddress)}
           </p>
         ) : null}
       </div>
 
       <div className="space-y-2">
         <Label htmlFor="workshopPhone">
-          Phone <span className="text-muted-foreground">(required)</span>
+          {rich(t("Phone {0}"), <span className="text-muted-foreground">{t("(required)")}</span>)}
         </Label>
         <Input
           id="workshopPhone"
@@ -112,12 +115,12 @@ export function WorkshopSettingsForm({
           aria-invalid={Boolean(fieldErrors.workshopPhone) || undefined}
         />
         <p className="text-xs text-muted-foreground">
-          Printed in the invoice footer. Type it the way you want it read.
+          {t("Printed in the invoice footer. Type it the way you want it read.")}
         </p>
       </div>
 
       <Button type="submit" size="lg" className="h-11" disabled={pending}>
-        {pending ? "Saving…" : "Save workshop details"}
+        {pending ? t("Saving…") : t("Save workshop details")}
       </Button>
     </form>
   );

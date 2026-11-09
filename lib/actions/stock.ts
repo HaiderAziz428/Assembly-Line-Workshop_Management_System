@@ -4,7 +4,8 @@ import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import type { ActionResult } from "@/lib/actions/customers";
-import { DESTRUCTIVE_ROLES, getCurrentUser, requireUser } from "@/lib/auth-guard";
+import { ADMIN_ROLES, DESTRUCTIVE_ROLES, getCurrentUser, requireUser } from "@/lib/auth-guard";
+import { isAdminRole } from "@/lib/permissions";
 import { limitSchema, queryTextSchema } from "@/lib/validation/queries";
 import { db } from "@/lib/db";
 import {
@@ -46,7 +47,7 @@ export type StockActionResult = ActionResult<{ id: string }>;
 export async function createStockItem(
   formData: FormData,
 ): Promise<StockActionResult> {
-  await getCurrentUser();
+  await requireUser(ADMIN_ROLES);
 
   const parsed = stockItemSchema.safeParse({
     name: value(formData, "name"),
@@ -81,7 +82,7 @@ export async function createStockItem(
 export async function updateStockItem(
   formData: FormData,
 ): Promise<StockActionResult> {
-  await getCurrentUser();
+  await requireUser(ADMIN_ROLES);
 
   const parsed = updateStockItemSchema.safeParse({
     id: value(formData, "id"),
@@ -131,7 +132,7 @@ export async function softDeleteStockItem(id: string): Promise<ActionResult> {
 export async function restockItem(
   formData: FormData,
 ): Promise<StockActionResult> {
-  const user = await getCurrentUser();
+  const user = await requireUser(ADMIN_ROLES);
 
   const parsed = restockSchema.safeParse({
     itemId: value(formData, "itemId"),
@@ -172,7 +173,7 @@ export async function restockItem(
 export async function adjustStock(
   formData: FormData,
 ): Promise<StockActionResult> {
-  const user = await getCurrentUser();
+  const user = await requireUser(ADMIN_ROLES);
 
   const parsed = adjustSchema.safeParse({
     itemId: value(formData, "itemId"),
@@ -219,7 +220,7 @@ export async function adjustStock(
 export async function promoteMarketPartToStock(
   formData: FormData,
 ): Promise<StockActionResult> {
-  await getCurrentUser();
+  await requireUser(ADMIN_ROLES);
 
   const parsed = promoteSchema.safeParse({
     jobItemId: value(formData, "jobItemId"),
@@ -319,7 +320,7 @@ const itemSelect = {
 /** Low stock first — this list exists to be acted on. */
 /** Takes nothing: the stock screen filters in the browser. */
 export async function listStock(): Promise<StockRow[]> {
-  await getCurrentUser();
+  await requireUser(ADMIN_ROLES);
 
   const rows = await db
     .select(itemSelect)
@@ -338,7 +339,7 @@ export async function listStock(): Promise<StockRow[]> {
 
 /** The list to check before going to the market. */
 export async function getLowStock(limit?: number): Promise<StockRow[]> {
-  await getCurrentUser();
+  await requireUser(ADMIN_ROLES);
   const rowCap = limitSchema.parse(limit ?? 200);
 
   const rows = await db
@@ -357,7 +358,7 @@ export async function getLowStock(limit?: number): Promise<StockRow[]> {
 }
 
 export async function getStockItem(id: string) {
-  await getCurrentUser();
+  await requireUser(ADMIN_ROLES);
 
   const [item] = await db
     .select()
@@ -413,7 +414,7 @@ export async function getStockItem(id: string) {
 
 /** For the part picker on a job line. */
 export async function searchStock(query: string): Promise<StockRow[]> {
-  await getCurrentUser();
+  const user = await getCurrentUser();
 
   const q = queryTextSchema.parse(query);
 
@@ -431,7 +432,11 @@ export async function searchStock(query: string): Promise<StockRow[]> {
     .orderBy(asc(stock_items.name))
     .limit(12);
 
-  return rows.map(toRow);
+  // Employees pick parts by name and quantity. What the workshop paid stays
+  // on the server, and addJobItem records it from there.
+  return rows
+    .map(toRow)
+    .map((r) => (isAdminRole(user.role) ? r : { ...r, lastCostPaisa: null }));
 }
 
 /* ── margin ──────────────────────────────────────────────────────────── */
@@ -443,7 +448,7 @@ export async function searchStock(query: string): Promise<StockRow[]> {
  * and inventing a rate would produce a confident wrong number.
  */
 export async function getJobMargin(jobCardId: string) {
-  await getCurrentUser();
+  await requireUser(ADMIN_ROLES);
 
   const lines = await db
     .select({
@@ -475,6 +480,6 @@ export async function getJobMargin(jobCardId: string) {
  * anybody noticing.
  */
 export async function getInvoiceMargin(jobCardId: string) {
-  await getCurrentUser();
+  await requireUser(ADMIN_ROLES);
   return getJobMargin(jobCardId);
 }

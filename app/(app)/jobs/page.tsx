@@ -12,10 +12,15 @@ import { STATUS_LABEL, STATUS_TONE } from "@/lib/jobs";
 import { formatPKR } from "@/lib/money";
 import { formatReg } from "@/lib/phone";
 import { cn } from "@/lib/utils";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Jobs" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Jobs") };
+}
 
 export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
+  const t = await getT();
   const { tab } = await searchParams;
   const showHistory = tab === "history";
 
@@ -28,25 +33,23 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
     <>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <PageHeader
-          title="Jobs"
+          title={t("Jobs")}
           description={
-            showHistory
-              ? "Delivered and cancelled job cards."
-              : `${active.length} ${active.length === 1 ? "car" : "cars"} in the workshop.`
+            showHistory ? t("Delivered and cancelled job cards.") : t("{0} {1} in the workshop.", active.length, active.length === 1 ? t("car") : t("cars"))
           }
         />
         <Button size="lg" className="h-11" render={<Link href="/jobs/new" />}>
           <Plus className="size-4" aria-hidden />
-          New job card
+          {t("New job card")}
         </Button>
       </div>
 
-      <nav className="mb-4 flex gap-1 border-b border-border" aria-label="Job views">
+      <nav className="mb-4 flex gap-1 border-b border-border" aria-label={t("Job views")}>
         <Tab href="/jobs" active={!showHistory}>
-          Board
+          {t("Board")}
         </Tab>
         <Tab href="/jobs?tab=history" active={showHistory}>
-          History
+          {t("History")}
         </Tab>
       </nav>
 
@@ -54,7 +57,7 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
         <HistoryList jobs={finished} />
       ) : active.length === 0 ? (
         <Card className="p-8 text-center text-sm text-muted-foreground">
-          Nothing in the workshop. Open a job card when the next car arrives.
+          {t("Nothing in the workshop. Open a job card when the next car arrives.")}
         </Card>
       ) : (
         <JobBoard jobs={active} />
@@ -88,15 +91,16 @@ function Tab({
   );
 }
 
-function HistoryList({
+async function HistoryList({
   jobs,
 }: {
   jobs: Awaited<ReturnType<typeof listFinishedJobs>>;
 }) {
+  const t = await getT();
   if (jobs.length === 0) {
     return (
       <Card className="p-8 text-center text-sm text-muted-foreground">
-        No delivered or cancelled jobs yet.
+        {t("No delivered or cancelled jobs yet.")}
       </Card>
     );
   }
@@ -125,14 +129,16 @@ function HistoryList({
                   STATUS_TONE[job.status],
                 )}
               >
-                {STATUS_LABEL[job.status]}
+                {t(STATUS_LABEL[job.status])}
               </span>
-              <span className="w-24 text-right text-xs text-muted-foreground tabular-nums">
+              <span className="w-24 text-end text-xs text-muted-foreground tabular-nums">
                 {formatPK(job.receivedAt)}
               </span>
-              <span className="w-24 text-right text-sm font-medium tabular-nums">
-                {formatPKR(job.totalPaisa)}
-              </span>
+              {job.totalPaisa !== null ? (
+                <span className="w-24 text-end text-sm font-medium tabular-nums">
+                  {formatPKR(job.totalPaisa)}
+                </span>
+              ) : null}
             </Link>
           </li>
         ))}

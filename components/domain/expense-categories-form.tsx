@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { updateExpenseCategories } from "@/lib/actions/settings";
 import type { ExpenseCategoryOption } from "@/lib/settings";
+import { useT } from "@/lib/i18n/client";
 
 type Row = ExpenseCategoryOption & { key: string };
 
@@ -28,6 +29,7 @@ export function ExpenseCategoriesForm({
 }: {
   categories: ExpenseCategoryOption[];
 }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [rows, setRows] = useState<Row[]>(() =>
     categories.map((c) => ({ ...c, key: c.slug })),
@@ -38,12 +40,12 @@ export function ExpenseCategoriesForm({
     startTransition(async () => {
       const result = await updateExpenseCategories(formData);
       if (!result.ok) {
-        setError(result.error);
-        toast.error(result.error);
+        setError(t(result.error));
+        toast.error(t(result.error));
         return;
       }
       setError(null);
-      toast.success("Categories saved");
+      toast.success(t("Categories saved"));
     });
   }
 
@@ -61,7 +63,7 @@ export function ExpenseCategoriesForm({
           <li key={row.key} className="flex items-center gap-2">
             <input type="hidden" name="categorySlug" value={row.slug} />
             <Label htmlFor={`category-${row.key}`} className="sr-only">
-              Category {index + 1}
+              {t("Category {0}", index + 1)}
             </Label>
             <Input
               id={`category-${row.key}`}
@@ -69,7 +71,7 @@ export function ExpenseCategoriesForm({
               className="h-11"
               maxLength={40}
               value={row.label}
-              placeholder="Category name"
+              placeholder={t("Category name")}
               onChange={(e) =>
                 setRows((current) =>
                   current.map((r) =>
@@ -92,7 +94,7 @@ export function ExpenseCategoriesForm({
               }
             >
               <X className="size-4" aria-hidden="true" />
-              <span className="sr-only">Remove {row.label || "category"}</span>
+              <span className="sr-only">{t("Remove {0}", t(row.label) || t("category"))}</span>
             </Button>
           </li>
         ))}
@@ -100,19 +102,17 @@ export function ExpenseCategoriesForm({
 
       {error ? (
         <p role="alert" className="text-sm text-destructive">
-          {error}
+          {t(error)}
         </p>
       ) : null}
 
       <p className="text-xs text-muted-foreground">
-        Removing a category leaves past expenses untouched — the report still
-        names them. Parts bought for a job never belong here; they are costed
-        on the job card.
+        {t("Removing a category leaves past expenses untouched — the report still names them. Parts bought for a job never belong here; they are costed on the job card.")}
       </p>
 
       <div className="flex gap-3">
         <Button type="submit" size="lg" className="h-11" disabled={pending}>
-          {pending ? "Saving…" : "Save categories"}
+          {pending ? t("Saving…") : t("Save categories")}
         </Button>
         <Button
           type="button"
@@ -122,7 +122,7 @@ export function ExpenseCategoriesForm({
           onClick={addRow}
         >
           <Plus className="size-4" aria-hidden="true" />
-          Add category
+          {t("Add category")}
         </Button>
       </div>
     </form>

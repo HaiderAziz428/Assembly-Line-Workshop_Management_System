@@ -21,6 +21,7 @@ import {
   SNOOZE_DAYS,
 } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/client";
 
 /**
  * One line of the reminder list.
@@ -42,6 +43,7 @@ export function ReminderRow({
   workshopName: string;
   workshopPhone: string;
 }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
@@ -62,7 +64,7 @@ export function ReminderRow({
     startTransition(async () => {
       const result = await fn(row.id);
       if (!result.ok) {
-        toast.error(result.error ?? "That did not work");
+        toast.error(t(result.error ?? "That did not work"));
         return;
       }
       toast.success(done);
@@ -95,7 +97,7 @@ export function ReminderRow({
         </div>
 
         <div className="mt-0.5 text-sm">
-          {row.label}
+          {t(row.label)}
           <span className="text-muted-foreground">
             {" · "}
             <Link href={`/customers/${row.customerId}`} className="hover:underline">
@@ -124,12 +126,8 @@ export function ReminderRow({
               { dueDate: row.dueDate, dueOdometer: row.dueOdometer },
               today,
             )}
-            {row.dueDate !== null && row.dueOdometer !== null
-              ? ` · or at ${row.dueOdometer.toLocaleString("en-PK")} km`
-              : ""}
-            {row.latestOdometerKm !== null
-              ? ` · last seen at ${row.latestOdometerKm.toLocaleString("en-PK")} km`
-              : ""}
+            {row.dueDate !== null && row.dueOdometer !== null ? t(" · or at {0} km", row.dueOdometer.toLocaleString("en-PK")) : ""}
+            {row.latestOdometerKm !== null ? t(" · last seen at {0} km", row.latestOdometerKm.toLocaleString("en-PK")) : ""}
           </span>
         </div>
       </div>
@@ -147,7 +145,7 @@ export function ReminderRow({
           }
         >
           <MessageCircle className="size-4" aria-hidden="true" />
-          WhatsApp
+          {t("WhatsApp")}
         </Button>
 
         <Button
@@ -155,10 +153,10 @@ export function ReminderRow({
           variant="outline"
           className={action}
           disabled={pending}
-          onClick={() => act(completeReminder, `${row.label} marked done`)}
+          onClick={() => act(completeReminder, t("{0} marked done", row.label))}
         >
           <Check className="size-4" aria-hidden="true" />
-          Done
+          {t("Done")}
         </Button>
 
         <Button
@@ -167,10 +165,10 @@ export function ReminderRow({
           className={action}
           disabled={pending}
           onClick={() =>
-            act(snoozeReminder, `Snoozed for ${SNOOZE_DAYS} days`)
+            act(snoozeReminder, t("Snoozed for {0} days", SNOOZE_DAYS))
           }
         >
-          Snooze
+          {t("Snooze")}
         </Button>
 
         <Button
@@ -178,10 +176,10 @@ export function ReminderRow({
           variant="ghost"
           className={`${action} text-muted-foreground`}
           disabled={pending}
-          onClick={() => act(dismissReminder, `Dismissed ${row.label}`)}
+          onClick={() => act(dismissReminder, t("Dismissed {0}", row.label))}
         >
           <X className="size-4" aria-hidden="true" />
-          <span className="sr-only sm:not-sr-only">Dismiss</span>
+          <span className="sr-only sm:not-sr-only">{t("Dismiss")}</span>
         </Button>
       </div>
     </li>

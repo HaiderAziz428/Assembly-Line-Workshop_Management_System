@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 
-import { getCurrentUser, UnauthenticatedError } from "@/lib/auth-guard";
+import { resolveUser } from "@/lib/auth-guard";
 import { db } from "@/lib/db";
 import { vehicle_photos } from "@/lib/db/schema";
 import { readLocalPhoto } from "@/lib/storage";
@@ -24,14 +24,7 @@ export async function GET(
   _request: Request,
   { params }: RouteContext<"/api/photos/[...key]">,
 ) {
-  try {
-    await getCurrentUser();
-  } catch (error) {
-    if (error instanceof UnauthenticatedError) {
-      return new Response("Not found", { status: 404 });
-    }
-    throw error;
-  }
+  if (!(await resolveUser())) return new Response("Not found", { status: 404 });
 
   const { key } = await params;
   const storageKey = key.join("/");

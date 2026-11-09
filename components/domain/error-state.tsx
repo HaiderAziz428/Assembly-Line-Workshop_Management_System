@@ -5,6 +5,8 @@ import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { useT } from "@/lib/i18n/client";
+import { rich } from "@/lib/i18n/rich";
 
 /**
  * What a person at the counter sees when something breaks.
@@ -19,7 +21,7 @@ import { Card, CardContent } from "@/components/ui/card";
  * findable when somebody asks what went wrong on Tuesday.
  */
 export function ErrorState({
-  title = "Something went wrong",
+  title,
   description,
   digest,
   reset,
@@ -29,6 +31,7 @@ export function ErrorState({
   digest?: string;
   reset?: () => void;
 }) {
+  const t = useT();
   return (
     <Card className="mx-auto max-w-lg">
       <CardContent className="space-y-4 py-8 text-center">
@@ -38,10 +41,9 @@ export function ErrorState({
         />
 
         <div className="space-y-1.5">
-          <h1 className="text-lg font-semibold">{title}</h1>
+          <h1 className="text-lg font-semibold">{title ?? t("Something went wrong")}</h1>
           <p className="text-sm text-muted-foreground">
-            {description ??
-              "Nothing you typed has been lost. Try again — if it keeps happening, note the code below."}
+            {description ?? t("Nothing you typed has been lost. Try again — if it keeps happening, note the code below.")}
           </p>
         </div>
 
@@ -49,20 +51,19 @@ export function ErrorState({
           {reset ? (
             <Button type="button" onClick={reset}>
               <RotateCw className="size-4" aria-hidden="true" />
-              Try again
+              {t("Try again")}
             </Button>
           ) : null}
           <Button variant="outline" render={<Link href="/dashboard" />}>
-            Back to dashboard
+            {t("Back to dashboard")}
           </Button>
         </div>
 
         {digest ? (
           <p className="text-xs text-muted-foreground">
-            Reference{" "}
-            <code className="rounded bg-muted px-1 py-0.5 tabular-nums">
+            {rich(t("Reference {0}"), <code className="rounded bg-muted px-1 py-0.5 tabular-nums">
               {digest}
-            </code>
+            </code>)}
           </p>
         ) : null}
       </CardContent>

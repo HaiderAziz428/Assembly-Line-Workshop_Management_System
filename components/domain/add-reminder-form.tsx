@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { createReminder } from "@/lib/actions/reminders";
 import { REMINDER_TYPES } from "@/lib/db/schema";
 import { REMINDER_TYPE_LABEL } from "@/lib/reminders";
+import { useT } from "@/lib/i18n/client";
 
 /**
  * Adding a reminder by hand.
@@ -25,6 +26,7 @@ export function AddReminderForm({
   vehicleId: string;
   latestOdometerKm: number | null;
 }) {
+  const t = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -35,12 +37,12 @@ export function AddReminderForm({
       const result = await createReminder(formData);
       if (!result.ok) {
         setFieldErrors(result.fieldErrors ?? {});
-        toast.error(result.error);
+        toast.error(t(result.error));
         return;
       }
       setFieldErrors({});
       setOpen(false);
-      toast.success("Reminder added");
+      toast.success(t("Reminder added"));
       router.refresh();
     });
   }
@@ -54,7 +56,7 @@ export function AddReminderForm({
         onClick={() => setOpen(true)}
       >
         <Plus className="size-4" aria-hidden="true" />
-        Add reminder
+        {t("Add reminder")}
       </Button>
     );
   }
@@ -65,36 +67,36 @@ export function AddReminderForm({
 
       <div className="flex items-center gap-2 text-sm font-medium">
         <Bell className="size-4" aria-hidden="true" />
-        New reminder
+        {t("New reminder")}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5 sm:col-span-2">
-          <Label htmlFor="reminder-label">What is due</Label>
+          <Label htmlFor="reminder-label">{t("What is due")}</Label>
           <Input
             id="reminder-label"
             name="label"
             required
             maxLength={80}
             className="h-10"
-            placeholder="Front tyres"
+            placeholder={t("Front tyres")}
             autoFocus
             aria-invalid={Boolean(fieldErrors.label) || undefined}
           />
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="reminder-date">Due date</Label>
+          <Label htmlFor="reminder-date">{t("Due date")}</Label>
           <Input id="reminder-date" name="dueDate" type="date" className="h-10" />
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="reminder-km">Or at km</Label>
+          <Label htmlFor="reminder-km">{t("Or at km")}</Label>
           <Input
             id="reminder-km"
             name="dueOdometer"
             inputMode="numeric"
-            className="h-10 text-right tabular-nums"
+            className="h-10 text-end tabular-nums"
             placeholder={
               latestOdometerKm !== null
                 ? String(latestOdometerKm + 5000)
@@ -104,43 +106,40 @@ export function AddReminderForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="reminder-type">Type</Label>
+          <Label htmlFor="reminder-type">{t("Type")}</Label>
           <select
             id="reminder-type"
             name="type"
             defaultValue="custom"
             className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            {REMINDER_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {REMINDER_TYPE_LABEL[t]}
+            {REMINDER_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {t(REMINDER_TYPE_LABEL[type])}
               </option>
             ))}
           </select>
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="reminder-note">Note</Label>
+          <Label htmlFor="reminder-note">{t("Note")}</Label>
           <Input id="reminder-note" name="note" className="h-10" />
         </div>
       </div>
 
       <p className="text-xs text-muted-foreground">
-        {latestOdometerKm !== null
-          ? `Last recorded reading: ${latestOdometerKm.toLocaleString("en-PK")} km.`
-          : "No odometer reading on record for this car yet."}{" "}
-        Give a date, a reading, or both.
+        {t("{0} Give a date, a reading, or both.", latestOdometerKm !== null ? t("Last recorded reading: {0} km.", latestOdometerKm.toLocaleString("en-PK")) : t("No odometer reading on record for this car yet."))}
       </p>
 
       {fieldErrors.dueDate ? (
         <p role="alert" className="text-sm text-destructive">
-          {fieldErrors.dueDate}
+          {t(fieldErrors.dueDate)}
         </p>
       ) : null}
 
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={pending}>
-          {pending ? "Adding…" : "Add reminder"}
+          {pending ? t("Adding…") : t("Add reminder")}
         </Button>
         <Button
           type="button"
@@ -148,7 +147,7 @@ export function AddReminderForm({
           variant="ghost"
           onClick={() => setOpen(false)}
         >
-          Cancel
+          {t("Cancel")}
         </Button>
       </div>
     </form>

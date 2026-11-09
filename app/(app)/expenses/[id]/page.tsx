@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+
+import { requireAdminPage } from "@/lib/auth-guard";
 import { notFound } from "next/navigation";
 
 import { DeleteExpenseButton } from "@/components/domain/delete-expense-button";
@@ -7,12 +9,18 @@ import { PageHeader } from "@/components/domain/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { defaultSpentOn, getExpense } from "@/lib/actions/expenses";
 import { getSettings } from "@/lib/settings-db";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Edit expense" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Edit expense") };
+}
 
 export default async function EditExpensePage({
   params,
 }: PageProps<"/expenses/[id]">) {
+  const t = await getT();
+  await requireAdminPage();
   const { id } = await params;
   const [expense, today, settings] = await Promise.all([
     getExpense(id),
@@ -23,7 +31,7 @@ export default async function EditExpensePage({
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title="Edit expense" description={expense.description} />
+      <PageHeader title={t("Edit expense")} description={expense.description} />
       <Card>
         <CardContent>
           <ExpenseForm

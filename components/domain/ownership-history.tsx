@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { formatPhone } from "@/lib/phone";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/client";
 
 export type OwnershipEntry = {
   id: string;
@@ -28,12 +29,13 @@ export function OwnershipHistory({
   entries: OwnershipEntry[];
   currentOwnerId: string;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
 
   if (entries.length === 0) {
     return (
       <Card className="p-6 text-center text-sm text-muted-foreground">
-        No ownership history recorded.
+        {t("No ownership history recorded.")}
       </Card>
     );
   }
@@ -46,7 +48,7 @@ export function OwnershipHistory({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm transition-colors hover:bg-muted"
+        className="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-start text-sm transition-colors hover:bg-muted"
       >
         <ChevronDown
           className={cn(
@@ -56,9 +58,7 @@ export function OwnershipHistory({
           aria-hidden
         />
         <span className="flex-1">
-          {previousCount === 0
-            ? "One owner since it entered the system"
-            : `${previousCount} previous ${previousCount === 1 ? "owner" : "owners"}`}
+          {previousCount === 0 ? t("One owner since it entered the system") : t("{0} previous {1}", previousCount, previousCount === 1 ? t("owner") : t("owners"))}
         </span>
       </button>
 
@@ -80,10 +80,10 @@ export function OwnershipHistory({
                   </span>
                 </span>
                 <span className="text-xs text-muted-foreground tabular-nums">
-                  {e.fromDate} → {e.toDate ?? "now"}
+                  {e.fromDate} → {e.toDate ?? t("now")}
                   {current && e.customerId === currentOwnerId ? (
-                    <span className="ml-2 rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-foreground">
-                      Current
+                    <span className="ms-2 rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-foreground">
+                      {t("Current")}
                     </span>
                   ) : null}
                 </span>

@@ -1,50 +1,63 @@
-import { auth } from "@/lib/auth";
-import type { UserRole } from "@/lib/db/schema";
+import { and, eq, isNull } from "drizzle-orm";
+import { redirect } from "next/navigation";
+import { cache } from "react";
 
-export class UnauthenticatedError extends Error {
-  constructor() {
-    super("Not signed in");
-    this.name = "UnauthenticatedError";
-  }
-}
+import { auth } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { users, type UserRole } from "@/lib/db/schema";
+import { homePathFor, isAdminRole } from "@/lib/permissions";
+import { sessionKeyFor } from "@/lib/session-key";
 
 export type CurrentUser = {
   id: string;
   email: string;
   name: string;
-  role: string;
+  role: UserRole;
 };
 
 /**
- * Throws if the caller is not signed in. Call this at the top of every Server
- * Action from Phase 1 onward — middleware protects pages, not actions.
+ * Who is really signed in, or null.
+ *
+ * The token proves who someone was when they signed in. The role, and whether
+ * the account still exists, come from the database on every request, so
+ * removing an employee takes effect on their very next click rather than when
+ * a 30-day token runs out. Memoised per render, so a page calling this from
+ * ten data functions costs one query.
  */
-export async function getCurrentUser(): Promise<CurrentUser> {
+export const resolveUser = cache(async (): Promise<CurrentUser | null> => {
   const session = await auth();
-  const user = session?.user;
+  const claimed = session?.user;
+  if (!claimed?.id || !claimed.sessionKey) return null;
 
-  if (!user?.id || !user.email) throw new UnauthenticatedError();
+  const [row] = await db
+    .select({
+      id: users.id,
+      email: users.email,
+      name: users.name,
+      role: users.role,
+      passwordHash: users.passwordHash,
+    })
+    .from(users)
+    .where(and(eq(users.id, claimed.id), isNull(users.deletedAt)))
+    .limit(1);
 
-  return {
-    id: user.id,
-    email: user.email,
-    name: user.name ?? user.email,
-    role: user.role ?? "owner",
-  };
-}
+  if (!row || sessionKeyFor(row.passwordHash) !== claimed.sessionKey) {
+    return null;
+  }
+
+  return { id: row.id, email: row.email, name: row.name, role: row.role };
+});
 
 /**
- * Roles, as groundwork.
- *
- * The `role` column has existed since Phase 0 and nothing has read it until
- * now. The workshop runs on one shared login whose role is `owner`, so every
- * check below passes today and the login behaves exactly as it always has.
- *
- * The point is that when a second person gets an account, the destructive
- * actions are already guarded and nobody has to remember which ones they
- * were. Applied to voids, deletes, settings and reports only — never to
- * anything the counter needs during a normal day.
+ * The signed-in user, or a redirect to the login page. Call this at the top
+ * of every Server Action — the proxy protects pages, not actions.
  */
+export async function getCurrentUser(): Promise<CurrentUser> {
+  const user = await resolveUser();
+  if (!user) redirect("/login?expired=1");
+  return user;
+}
+
 export class ForbiddenError extends Error {
   constructor(message = "You do not have permission to do that") {
     super(message);
@@ -56,9 +69,7 @@ export function requireRole(
   user: CurrentUser,
   roles: readonly UserRole[],
 ): void {
-  if (!roles.includes(user.role as UserRole)) {
-    throw new ForbiddenError();
-  }
+  if (!roles.includes(user.role)) throw new ForbiddenError();
 }
 
 /** Signed in AND permitted, in one call — the usual case. */
@@ -70,8 +81,18 @@ export async function requireUser(
   return user;
 }
 
+/**
+ * The first line of every admin-only page. An employee who reaches one gets
+ * sent to their own home screen instead of an error.
+ */
+export async function requireAdminPage(): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (!isAdminRole(user.role)) redirect(homePathFor(user.role));
+  return user;
+}
+
 /** Who may void an invoice, delete a record, or change settings. */
 export const DESTRUCTIVE_ROLES = ["owner"] as const satisfies readonly UserRole[];
 
-/** Who may see money across the whole workshop rather than one job. */
-export const REPORT_ROLES = ["owner"] as const satisfies readonly UserRole[];
+/** Who may see workshop-wide money, costs, margin, stock and staff. */
+export const ADMIN_ROLES = ["owner"] as const satisfies readonly UserRole[];

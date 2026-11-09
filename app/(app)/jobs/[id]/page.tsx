@@ -18,9 +18,11 @@ import { getJobCard } from "@/lib/actions/jobs";
 import { listJobPhotos } from "@/lib/actions/photos";
 import { getJobMargin } from "@/lib/actions/stock";
 import { DESTRUCTIVE_ROLES, getCurrentUser } from "@/lib/auth-guard";
+import { isAdminRole } from "@/lib/permissions";
 import { formatPK } from "@/lib/dates";
 import { isOverdue } from "@/lib/jobs";
 import { formatPhone, formatReg, toWhatsAppNumber } from "@/lib/phone";
+import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata({
   params,
@@ -31,16 +33,18 @@ export async function generateMetadata({
 }
 
 export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
+  const t = await getT();
   const { id } = await params;
   const record = await getJobCard(id);
   if (!record) notFound();
 
   const { job, vehicle, customer, items } = record;
-  const [invoice, margin, photos, user] = await Promise.all([
+  const user = await getCurrentUser();
+  const admin = isAdminRole(user.role);
+  const [invoice, margin, photos] = await Promise.all([
     invoiceForJob(job.id),
-    getJobMargin(job.id),
+    admin ? getJobMargin(job.id) : null,
     listJobPhotos(job.id),
-    getCurrentUser(),
   ]);
   // An invoice can be issued once the work is finished and there is
   // something to charge for.
@@ -66,7 +70,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
             render={<Link href={`/jobs/${job.id}/print`} target="_blank" />}
           >
             <Printer className="size-4" aria-hidden />
-            Print job card
+            {t("Print job card")}
           </Button>
           {invoice && !invoice.voidedAt ? (
             <Button
@@ -80,9 +84,9 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
           ) : canInvoice ? (
             <CreateInvoiceButton jobCardId={job.id} items={items} />
           ) : (
-            <Button size="lg" className="h-11" disabled title="Finish the work and add at least one line first">
+            <Button size="lg" className="h-11" disabled title={t("Finish the work and add at least one line first")}>
               <Receipt className="size-4" aria-hidden />
-              Create invoice
+              {t("Create invoice")}
             </Button>
           )}
         </div>
@@ -91,7 +95,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
       {overdue ? (
         <p className="mb-4 flex items-center gap-2 rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
           <AlertTriangle className="size-4" aria-hidden />
-          Promised {formatPK(job.promisedAt!, "d MMM, h:mm a")} — this one is late.
+          {t("Promised {0} — this one is late.", formatPK(job.promisedAt!, "d MMM, h:mm a"))}
         </p>
       ) : null}
 
@@ -121,7 +125,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
                 }
               >
                 <MessageCircle className="size-4" aria-hidden />
-                WhatsApp
+                {t("WhatsApp")}
               </Button>
             </div>
 
@@ -130,16 +134,16 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
             </Suspense>
 
             <dl className="grid grid-cols-2 gap-x-6 gap-y-2 border-t border-border pt-3 text-sm sm:grid-cols-4">
-              <Fact label="Odometer" value={
+              <Fact label={t("Odometer")} value={
                 job.odometerKm ? `${job.odometerKm.toLocaleString()} km` : "—"
               } />
-              <Fact label="Received" value={formatPK(job.receivedAt, "d MMM, h:mm a")} />
+              <Fact label={t("Received")} value={formatPK(job.receivedAt, "d MMM, h:mm a")} />
               <Fact
-                label="Promised"
+                label={t("Promised")}
                 value={job.promisedAt ? formatPK(job.promisedAt, "d MMM, h:mm a") : "—"}
               />
               <Fact
-                label="Delivered"
+                label={t("Delivered")}
                 value={job.deliveredAt ? formatPK(job.deliveredAt, "d MMM, h:mm a") : "—"}
               />
             </dl>
@@ -148,7 +152,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
 
         <section>
           <h2 className="mb-3 font-condensed text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-            Job details
+            {t("Job details")}
           </h2>
           <Card>
             <CardContent>
@@ -163,18 +167,19 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
 
         <section>
           <h2 className="mb-3 font-condensed text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-            Line items
+            {t("Line items")}
           </h2>
           <LineItemsEditor
             jobCardId={job.id}
             items={items}
             readOnly={locked}
+            canSeeCosts={admin}
           />
         </section>
 
         <section>
           <h2 className="mb-3 font-condensed text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-            Photos
+            {t("Photos")}
           </h2>
           {/* Never shown on the public invoice link — these are pictures of
               a customer's car and its plate, and the link is unauthenticated
@@ -186,10 +191,10 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
           />
         </section>
 
-        {items.length > 0 ? (
+        {margin && items.length > 0 ? (
           <section>
             <h2 className="mb-3 font-condensed text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-              Margin
+              {t("Margin")}
             </h2>
             <MarginPanel margin={margin} />
           </section>
@@ -199,7 +204,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
           href={`/vehicles/${vehicle.id}`}
           className="inline-block text-sm underline underline-offset-4"
         >
-          Everything ever done to {formatReg(vehicle.registration)}
+          {t("Everything ever done to {0}", formatReg(vehicle.registration))}
         </Link>
       </div>
     </div>
@@ -215,26 +220,27 @@ function Fact({ label, value }: { label: string; value: string }) {
   );
 }
 
-function ReadOnlyDetails({
+async function ReadOnlyDetails({
   job,
 }: {
   job: { complaint: string; diagnosis: string | null; notes: string | null };
 }) {
+  const t = await getT();
   return (
     <dl className="space-y-3 text-sm">
       <div>
-        <dt className="text-xs text-muted-foreground">Complaint</dt>
+        <dt className="text-xs text-muted-foreground">{t("Complaint")}</dt>
         <dd className="mt-0.5 whitespace-pre-line">{job.complaint}</dd>
       </div>
       <div>
-        <dt className="text-xs text-muted-foreground">Diagnosis</dt>
+        <dt className="text-xs text-muted-foreground">{t("Diagnosis")}</dt>
         <dd className="mt-0.5 whitespace-pre-line">
           {job.diagnosis || <span className="text-muted-foreground">—</span>}
         </dd>
       </div>
       {job.notes ? (
         <div>
-          <dt className="text-xs text-muted-foreground">Notes</dt>
+          <dt className="text-xs text-muted-foreground">{t("Notes")}</dt>
           <dd className="mt-0.5 whitespace-pre-line">{job.notes}</dd>
         </div>
       ) : null}

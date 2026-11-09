@@ -1,15 +1,12 @@
-import { redirect } from "next/navigation";
-
 import { AppHeader } from "@/components/domain/app-header";
 import { AppSidebar } from "@/components/domain/app-sidebar";
 import { MobileNav } from "@/components/domain/mobile-nav";
-import { auth } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth-guard";
+import { getT } from "@/lib/i18n/server";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
-  const session = await auth();
-  if (!session?.user) redirect("/login");
-
-  const userName = session.user.name ?? session.user.email ?? "Signed in";
+  const t = await getT();
+  const user = await getCurrentUser();
 
   return (
     <div className="flex min-h-dvh">
@@ -21,15 +18,15 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         */}
       <a
         href="#main"
-        className="sr-only rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50"
+        className="sr-only rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:absolute focus:top-3 focus:start-3 focus:z-50"
       >
-        Skip to content
+        {t("Skip to content")}
       </a>
 
-      <AppSidebar />
+      <AppSidebar role={user.role} />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <AppHeader userName={userName} />
+        <AppHeader userName={user.name} role={user.role} />
         {/* Bottom padding clears the mobile tab bar. */}
         <main
           id="main"
@@ -40,7 +37,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </main>
       </div>
 
-      <MobileNav />
+      <MobileNav role={user.role} />
     </div>
   );
 }

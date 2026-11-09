@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { updateJobCard } from "@/lib/actions/jobs";
 import type { JobCard } from "@/lib/db/schema";
+import { useT } from "@/lib/i18n/client";
 
 /** `datetime-local` wants the wall clock, not an ISO instant. */
 function toLocalInput(d: Date | null): string {
@@ -20,6 +21,7 @@ function toLocalInput(d: Date | null): string {
 
 /** Complaint and diagnosis are edited in place — this is the working screen. */
 export function JobDetailsForm({ job }: { job: JobCard }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [dirty, setDirty] = useState(false);
@@ -30,12 +32,12 @@ export function JobDetailsForm({ job }: { job: JobCard }) {
       const result = await updateJobCard(formData);
       if (!result.ok) {
         setFieldErrors(result.fieldErrors ?? {});
-        toast.error(result.error);
+        toast.error(t(result.error));
         return;
       }
       setFieldErrors({});
       setDirty(false);
-      toast.success("Job card updated");
+      toast.success(t("Job card updated"));
       router.refresh();
     });
   }
@@ -45,7 +47,7 @@ export function JobDetailsForm({ job }: { job: JobCard }) {
       <input type="hidden" name="id" value={job.id} />
 
       <div className="space-y-2">
-        <Label htmlFor="complaint">Complaint</Label>
+        <Label htmlFor="complaint">{t("Complaint")}</Label>
         <Textarea
           id="complaint"
           name="complaint"
@@ -57,19 +59,19 @@ export function JobDetailsForm({ job }: { job: JobCard }) {
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="diagnosis">Diagnosis</Label>
+        <Label htmlFor="diagnosis">{t("Diagnosis")}</Label>
         <Textarea
           id="diagnosis"
           name="diagnosis"
           rows={2}
           defaultValue={job.diagnosis ?? ""}
-          placeholder="What did we find?"
+          placeholder={t("What did we find?")}
         />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="space-y-2">
-          <Label htmlFor="odometerKm">Odometer (km)</Label>
+          <Label htmlFor="odometerKm">{t("Odometer (km)")}</Label>
           <Input
             id="odometerKm"
             name="odometerKm"
@@ -82,13 +84,13 @@ export function JobDetailsForm({ job }: { job: JobCard }) {
           />
           {fieldErrors.odometerKm ? (
             <p role="alert" className="text-sm text-destructive">
-              {fieldErrors.odometerKm}
+              {t(fieldErrors.odometerKm)}
             </p>
           ) : null}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="promisedAt">Promised</Label>
+          <Label htmlFor="promisedAt">{t("Promised")}</Label>
           <Input
             id="promisedAt"
             name="promisedAt"
@@ -99,7 +101,7 @@ export function JobDetailsForm({ job }: { job: JobCard }) {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="assignedTo">Mechanic</Label>
+          <Label htmlFor="assignedTo">{t("Mechanic")}</Label>
           <Input
             id="assignedTo"
             name="assignedTo"
@@ -110,12 +112,12 @@ export function JobDetailsForm({ job }: { job: JobCard }) {
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="notes">Notes</Label>
+        <Label htmlFor="notes">{t("Notes")}</Label>
         <Textarea id="notes" name="notes" rows={2} defaultValue={job.notes ?? ""} />
       </div>
 
       <Button type="submit" disabled={pending || !dirty}>
-        {pending ? "Saving…" : dirty ? "Save changes" : "Saved"}
+        {pending ? t("Saving…") : dirty ? t("Save changes") : t("Saved")}
       </Button>
     </form>
   );

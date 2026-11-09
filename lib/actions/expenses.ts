@@ -5,7 +5,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/actions/customers";
-import { DESTRUCTIVE_ROLES, getCurrentUser, requireUser } from "@/lib/auth-guard";
+import { ADMIN_ROLES, DESTRUCTIVE_ROLES, requireUser } from "@/lib/auth-guard";
 import { expenseFilterSchema } from "@/lib/validation/queries";
 import { db } from "@/lib/db";
 import { expenses, type Expense } from "@/lib/db/schema";
@@ -85,7 +85,7 @@ async function knownCategory(slug: string): Promise<boolean> {
 export async function createExpense(
   formData: FormData,
 ): Promise<ActionResult<{ id: string }>> {
-  await getCurrentUser();
+  await requireUser(ADMIN_ROLES);
 
   const parsed = expenseSchema.safeParse(formValues(formData));
   if (!parsed.success) return { ok: false, ...issues(parsed.error) };
@@ -119,7 +119,7 @@ export async function createExpense(
 export async function updateExpense(
   formData: FormData,
 ): Promise<ActionResult<{ id: string }>> {
-  await getCurrentUser();
+  await requireUser(ADMIN_ROLES);
 
   const parsed = updateExpenseSchema.safeParse({
     ...formValues(formData),
@@ -175,7 +175,7 @@ export async function listExpenses(filter: {
   to: DayKey;
   category?: string;
 }): Promise<ExpenseListResult> {
-  await getCurrentUser();
+  await requireUser(ADMIN_ROLES);
   expenseFilterSchema.parse(filter);
 
   const where = and(
@@ -218,7 +218,7 @@ export async function listExpenses(filter: {
 }
 
 export async function getExpense(id: string): Promise<Expense | null> {
-  await getCurrentUser();
+  await requireUser(ADMIN_ROLES);
 
   const [row] = await db
     .select()
@@ -231,6 +231,6 @@ export async function getExpense(id: string): Promise<Expense | null> {
 
 /** Today in Multan, for the date field's default. */
 export async function defaultSpentOn(): Promise<DayKey> {
-  await getCurrentUser();
+  await requireUser(ADMIN_ROLES);
   return todayPK();
 }

@@ -24,6 +24,7 @@ import {
 import type { JobStatus } from "@/lib/db/schema";
 import { nextStatuses, STATUS_LABEL, STATUS_TONE } from "@/lib/jobs";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/client";
 
 export function JobStatusControl({
   jobId,
@@ -32,6 +33,7 @@ export function JobStatusControl({
   jobId: string;
   status: JobStatus;
 }) {
+  const t = useT();
   const router = useRouter();
   const params = useSearchParams();
   const [pending, startTransition] = useTransition();
@@ -58,12 +60,12 @@ export function JobStatusControl({
 
       const result = await changeJobStatus(fd);
       if (!result.ok) {
-        if (to === "cancelled") setReasonError(result.error);
-        else toast.error(result.error);
+        if (to === "cancelled") setReasonError(t(result.error));
+        else toast.error(t(result.error));
         return;
       }
       setCancelOpen(false);
-      toast.success(`Moved to ${STATUS_LABEL[to]}`);
+      toast.success(t("Moved to {0}", t(STATUS_LABEL[to])));
       router.refresh();
 
       if (to === "delivered") {
@@ -82,7 +84,7 @@ export function JobStatusControl({
           STATUS_TONE[status],
         )}
       >
-        {STATUS_LABEL[status]}
+        {t(STATUS_LABEL[status])}
       </span>
 
       {moves
@@ -96,7 +98,7 @@ export function JobStatusControl({
             disabled={pending}
             onClick={() => move(to)}
           >
-            {STATUS_LABEL[to]}
+            {t(STATUS_LABEL[to])}
           </Button>
         ))}
 
@@ -108,7 +110,7 @@ export function JobStatusControl({
           disabled={pending}
           onClick={() => setCancelOpen(true)}
         >
-          Cancel job
+          {t("Cancel job")}
         </Button>
       ) : null}
 
@@ -129,26 +131,25 @@ export function JobStatusControl({
       <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Cancel this job card?</DialogTitle>
+            <DialogTitle>{t("Cancel this job card?")}</DialogTitle>
             <DialogDescription>
-              A cancelled job cannot be reopened — you would open a new card
-              instead. The reason is kept with the record.
+              {t("A cancelled job cannot be reopened — you would open a new card instead. The reason is kept with the record.")}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-2">
-            <Label htmlFor="cancel-reason">Reason</Label>
+            <Label htmlFor="cancel-reason">{t("Reason")}</Label>
             <Textarea
               id="cancel-reason"
               rows={3}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Customer took the car elsewhere"
+              placeholder={t("Customer took the car elsewhere")}
               autoFocus
             />
             {reasonError ? (
               <p role="alert" className="text-sm text-destructive">
-                {reasonError}
+                {t(reasonError)}
               </p>
             ) : null}
           </div>
@@ -159,7 +160,7 @@ export function JobStatusControl({
               variant="ghost"
               onClick={() => setCancelOpen(false)}
             >
-              Keep it open
+              {t("Keep it open")}
             </Button>
             <Button
               type="button"
@@ -167,7 +168,7 @@ export function JobStatusControl({
               disabled={pending}
               onClick={() => move("cancelled", reason)}
             >
-              {pending ? "Cancelling…" : "Cancel job"}
+              {pending ? t("Cancelling…") : t("Cancel job")}
             </Button>
           </DialogFooter>
         </DialogContent>

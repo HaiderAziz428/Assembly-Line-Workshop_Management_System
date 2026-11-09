@@ -12,6 +12,8 @@ import {
   searchCustomersForPicker,
 } from "@/lib/actions/customers";
 import { formatPhone } from "@/lib/phone";
+import { useT } from "@/lib/i18n/client";
+import { rich } from "@/lib/i18n/rich";
 
 export type PickedCustomer = { id: string; name: string; phone: string };
 
@@ -29,6 +31,7 @@ export function CustomerPicker({
   initial?: PickedCustomer | null;
   error?: string;
 }) {
+  const t = useT();
   const [picked, setPicked] = useState<PickedCustomer | null>(initial ?? null);
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState<PickedCustomer[]>([]);
@@ -54,7 +57,7 @@ export function CustomerPicker({
   if (picked) {
     return (
       <div className="space-y-2">
-        <Label>Owner</Label>
+        <Label>{t("Owner")}</Label>
         <input type="hidden" name={name} value={picked.id} />
         <div className="flex min-h-11 items-center gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2">
           <Check className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -70,7 +73,7 @@ export function CustomerPicker({
             type="button"
             variant="ghost"
             size="icon-sm"
-            aria-label="Choose a different owner"
+            aria-label={t("Choose a different owner")}
             onClick={() => {
               setPicked(null);
               setQuery("");
@@ -87,7 +90,7 @@ export function CustomerPicker({
   return (
     <div className="space-y-2" ref={boxRef}>
       <Label htmlFor="owner-search">
-        Owner <span className="text-muted-foreground">(required)</span>
+        {rich(t("Owner {0}"), <span className="text-muted-foreground">{t("(required)")}</span>)}
       </Label>
 
       {creating ? (
@@ -103,21 +106,21 @@ export function CustomerPicker({
         <>
           <div className="relative">
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden
             />
             <Input
               id="owner-search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search by name or phone…"
-              className="h-11 pl-9"
+              placeholder={t("Search by name or phone…")}
+              className="h-11 ps-9"
               aria-invalid={Boolean(error) || undefined}
               autoComplete="off"
             />
             {pending ? (
               <Loader2
-                className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground"
+                className="absolute end-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground"
                 aria-hidden
               />
             ) : null}
@@ -132,7 +135,7 @@ export function CustomerPicker({
                       <button
                         type="button"
                         onClick={() => setPicked(c)}
-                        className="flex min-h-12 w-full items-center px-3 py-2 text-left text-sm transition-colors hover:bg-muted"
+                        className="flex min-h-12 w-full items-center px-3 py-2 text-start text-sm transition-colors hover:bg-muted"
                       >
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-medium">
@@ -148,8 +151,7 @@ export function CustomerPicker({
                 </ul>
               ) : (
                 <p className="px-3 py-3 text-sm text-muted-foreground">
-                  No customer matches “{trimmed}”.
-                </p>
+                  {t("No customer matches “{0}”.", trimmed)}</p>
               )}
               <div className="border-t border-border p-2">
                 <Button
@@ -159,7 +161,7 @@ export function CustomerPicker({
                   onClick={() => setCreating(true)}
                 >
                   <Plus className="size-4" aria-hidden />
-                  Create new customer
+                  {t("Create new customer")}
                 </Button>
               </div>
             </div>
@@ -169,7 +171,7 @@ export function CustomerPicker({
 
       {error ? (
         <p role="alert" className="text-sm text-destructive">
-          {error}
+          {t(error)}
         </p>
       ) : null}
     </div>
@@ -189,6 +191,7 @@ function InlineCreate({
   onCancel: () => void;
   onCreated: (c: PickedCustomer) => void;
 }) {
+  const t = useT();
   const [name, setName] = useState(defaultName);
   const [phone, setPhone] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -205,23 +208,23 @@ function InlineCreate({
       if (!result.ok) {
         // A duplicate here is a gift: pick that customer instead.
         if (result.duplicate) {
-          toast.info(`${result.duplicate.name} already has this number`);
+          toast.info(t("{0} already has this number", result.duplicate.name));
           onCreated(result.duplicate);
           return;
         }
-        setError(result.error);
+        setError(t(result.error));
         return;
       }
 
       onCreated({ id: result.data.id, name, phone });
-      toast.success("Customer added");
+      toast.success(t("Customer added"));
     });
   }
 
   return (
     <div className="space-y-3 rounded-lg border border-border p-3">
       <div className="space-y-2">
-        <Label htmlFor="new-owner-name">Name</Label>
+        <Label htmlFor="new-owner-name">{t("Name")}</Label>
         <Input
           id="new-owner-name"
           value={name}
@@ -231,7 +234,7 @@ function InlineCreate({
         />
       </div>
       <div className="space-y-2">
-        <Label htmlFor="new-owner-phone">Phone</Label>
+        <Label htmlFor="new-owner-phone">{t("Phone")}</Label>
         <Input
           id="new-owner-phone"
           type="tel"
@@ -245,16 +248,16 @@ function InlineCreate({
 
       {error ? (
         <p role="alert" className="text-sm text-destructive">
-          {error}
+          {t(error)}
         </p>
       ) : null}
 
       <div className="flex gap-2">
         <Button type="button" onClick={submit} disabled={pending}>
-          {pending ? "Adding…" : "Add customer"}
+          {pending ? t("Adding…") : t("Add customer")}
         </Button>
         <Button type="button" variant="ghost" onClick={onCancel}>
-          Cancel
+          {t("Cancel")}
         </Button>
       </div>
     </div>

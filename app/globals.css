@@ -208,3 +208,64 @@
     break-inside: avoid;
   }
 }
+
+/*
+  Urdu. Latin text and digits keep Barlow, and only the Urdu glyphs fall
+  through to Nastaliq. Nastaliq is cursive and very tall: letter-spacing breaks
+  its joins, capitals do not exist, and normal line heights clip it.
+*/
+html[lang="ur"] {
+  --text-xs--line-height: 2;
+  --text-sm--line-height: 2.1;
+  --text-base--line-height: 2.1;
+  --text-lg--line-height: 2.1;
+  --text-xl--line-height: 2.1;
+  --text-2xl--line-height: 2;
+  --text-3xl--line-height: 2;
+}
+
+html[lang="ur"] body,
+html[lang="ur"] button,
+html[lang="ur"] input,
+html[lang="ur"] select,
+html[lang="ur"] textarea {
+  font-family: var(--font-sans), var(--font-urdu), sans-serif;
+}
+
+html[lang="ur"] .font-condensed {
+  font-family: var(--font-condensed), var(--font-urdu), sans-serif;
+}
+
+html[lang="ur"] body * {
+  letter-spacing: normal;
+}
+
+html[lang="ur"] .uppercase {
+  text-transform: none;
+}
+
+/* Keeps plates and document numbers reading left to right inside Urdu. */
+html[lang="ur"] .font-mono,
+html[lang="ur"] .tabular-nums {
+  unicode-bidi: isolate;
+}
+html[lang="ur"] .font-mono {
+  direction: ltr;
+}
+
+/* Tall glyphs must not be cut off by truncation or fixed-height controls. */
+html[lang="ur"] .truncate {
+  overflow-y: visible;
+  overflow-x: clip;
+}
+html[lang="ur"] input,
+html[lang="ur"] select {
+  line-height: 1.6;
+}
+
+/* Nastaliq reads about a size smaller than Latin at the same font-size. */
+html[lang="ur"] {
+  --text-xs: 0.875rem;
+  --text-sm: 1rem;
+  --text-base: 1.0625rem;
+}

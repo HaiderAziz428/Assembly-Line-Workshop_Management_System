@@ -19,7 +19,9 @@
     "audit:actions": "tsx scripts/audit-actions.ts",
     "perf": "tsx scripts/perf-check.ts",
     "backup:verify": "tsx scripts/backup-verify.ts",
-    "verify:phase6": "tsx scripts/verify-phase6.ts"
+    "verify:phase6": "tsx scripts/verify-phase6.ts",
+    "admin:create": "tsx scripts/create-admin.ts",
+    "audit:i18n": "tsx scripts/audit-i18n.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

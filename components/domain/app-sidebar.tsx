@@ -4,23 +4,28 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { Wordmark } from "@/components/domain/wordmark";
-import { NAV_ITEMS } from "@/lib/navigation";
+import type { UserRole } from "@/lib/db/schema";
+import { navForRole } from "@/lib/navigation";
+import { homePathFor } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/client";
 
 /** Desktop navigation. Hidden under 768px, where the bottom bar takes over. */
-export function AppSidebar() {
+export function AppSidebar({ role }: { role: UserRole }) {
+  const t = useT();
   const pathname = usePathname();
+  const { items } = navForRole(role);
 
   return (
-    <aside className="hidden w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex">
+    <aside className="hidden w-60 shrink-0 flex-col border-e border-sidebar-border bg-sidebar md:flex">
       <div className="border-b border-sidebar-border px-5 py-5">
-        <Link href="/dashboard" className="block text-sidebar-accent-foreground">
+        <Link href={homePathFor(role)} className="block text-sidebar-accent-foreground">
           <Wordmark />
         </Link>
       </div>
 
       <nav className="flex-1 space-y-1 overflow-y-auto p-3">
-        {NAV_ITEMS.map((item) => {
+        {items.map((item) => {
           const active =
             pathname === item.href || pathname.startsWith(`${item.href}/`);
           return (
@@ -36,7 +41,7 @@ export function AppSidebar() {
               )}
             >
               <item.icon className="size-4" aria-hidden />
-              {item.label}
+              {t(item.label)}
             </Link>
           );
         })}

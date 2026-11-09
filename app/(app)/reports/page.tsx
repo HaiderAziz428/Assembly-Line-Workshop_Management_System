@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth-guard";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Download } from "lucide-react";
@@ -26,8 +27,13 @@ import { categoryLabel } from "@/lib/settings";
 import { getSettings } from "@/lib/settings-db";
 import { BASIS_LABEL, type RevenueBasis } from "@/lib/reports/labels";
 import { cn } from "@/lib/utils";
+import { getT } from "@/lib/i18n/server";
+import { rich } from "@/lib/i18n/rich";
 
-export const metadata: Metadata = { title: "Reports" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Reports") };
+}
 
 const TABS = [
   { key: "revenue", label: "Revenue" },
@@ -41,6 +47,8 @@ type Tab = (typeof TABS)[number]["key"];
 export default async function ReportsPage({
   searchParams,
 }: PageProps<"/reports">) {
+  const t = await getT();
+  await requireAdminPage();
   const sp = await searchParams;
 
   const tab = (TABS.find((t) => t.key === sp.tab)?.key ?? "revenue") as Tab;
@@ -58,8 +66,8 @@ export default async function ReportsPage({
     <>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <PageHeader
-          title="Reports"
-          description={`${period.label} · ${formatDayKey(period.from)} to ${formatDayKey(period.to)}`}
+          title={t("Reports")}
+          description={t("{0} · {1} to {2}", t(period.label), formatDayKey(period.from), formatDayKey(period.to))}
         />
         <Button
           variant="outline"
@@ -73,24 +81,24 @@ export default async function ReportsPage({
           }
         >
           <Download className="size-4" aria-hidden />
-          Export CSV
+          {t("Export CSV")}
         </Button>
       </div>
 
-      <nav className="mb-4 flex gap-1 overflow-x-auto border-b border-border pb-px" aria-label="Reports">
-        {TABS.map((t) => (
+      <nav className="mb-4 flex gap-1 overflow-x-auto border-b border-border pb-px" aria-label={t("Reports")}>
+        {TABS.map((item) => (
           <Link
-            key={t.key}
-            href={`/reports?tab=${t.key}&${query.toString()}`}
-            aria-current={tab === t.key ? "page" : undefined}
+            key={item.key}
+            href={`/reports?tab=${item.key}&${query.toString()}`}
+            aria-current={tab === item.key ? "page" : undefined}
             className={cn(
               "-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium transition-colors",
-              tab === t.key
+              tab === item.key
                 ? "border-foreground text-foreground"
                 : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
-            {t.label}
+            {t(item.label)}
           </Link>
         ))}
       </nav>
@@ -124,6 +132,7 @@ async function Revenue({
   period: ReturnType<typeof resolvePeriod>;
   basis: RevenueBasis;
 }) {
+  const t = await getT();
   const [summary, byDay] = await Promise.all([
     fetchRevenueSummary(period),
     fetchRevenueByDay(period),
@@ -138,25 +147,25 @@ async function Revenue({
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-3">
         <Stat
-          label="Collected"
+          label={t("Collected")}
           value={formatPKR(summary.collectedPaisa)}
-          sub="money received in this period"
+          sub={t("money received in this period")}
           change={basis === "collected" ? change : undefined}
           changeLabel={summary.previous.label}
           emphasis={basis === "collected"}
         />
         <Stat
-          label="Invoiced"
+          label={t("Invoiced")}
           value={formatPKR(summary.invoicedPaisa)}
-          sub={`${summary.invoiceCount} invoices issued`}
+          sub={t("{0} invoices issued", summary.invoiceCount)}
           change={basis === "invoiced" ? change : undefined}
           changeLabel={summary.previous.label}
           emphasis={basis === "invoiced"}
         />
         <Stat
-          label="Outstanding"
+          label={t("Outstanding")}
           value={formatPKR(summary.outstandingPaisa)}
-          sub="owed right now, all time"
+          sub={t("owed right now, all time")}
         />
       </div>
 
@@ -173,28 +182,28 @@ async function Revenue({
         <div className="overflow-x-auto">
           <table className="w-full min-w-[520px] text-sm">
             <thead>
-              <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                <th className="px-4 py-2 font-medium">Date</th>
-                <th className="w-24 px-2 py-2 text-right font-medium">Invoices</th>
-                <th className="w-32 px-2 py-2 text-right font-medium">Invoiced</th>
-                <th className="w-32 px-2 py-2 text-right font-medium">Collected</th>
-                <th className="w-32 px-4 py-2 text-right font-medium">Average</th>
+              <tr className="border-b border-border text-start text-xs text-muted-foreground">
+                <th className="px-4 py-2 font-medium">{t("Date")}</th>
+                <th className="w-24 px-2 py-2 text-end font-medium">{t("Invoices")}</th>
+                <th className="w-32 px-2 py-2 text-end font-medium">{t("Invoiced")}</th>
+                <th className="w-32 px-2 py-2 text-end font-medium">{t("Collected")}</th>
+                <th className="w-32 px-4 py-2 text-end font-medium">{t("Average")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {byDay.map((d) => (
                 <tr key={d.day}>
                   <td className="px-4 py-2 tabular-nums">{formatDayKey(d.day)}</td>
-                  <td className="px-2 py-2 text-right tabular-nums">
+                  <td className="px-2 py-2 text-end tabular-nums">
                     {d.invoiceCount}
                   </td>
-                  <td className="px-2 py-2 text-right tabular-nums">
+                  <td className="px-2 py-2 text-end tabular-nums">
                     {formatPKR(d.invoicedPaisa)}
                   </td>
-                  <td className="px-2 py-2 text-right tabular-nums">
+                  <td className="px-2 py-2 text-end tabular-nums">
                     {formatPKR(d.collectedPaisa)}
                   </td>
-                  <td className="px-4 py-2 text-right tabular-nums text-muted-foreground">
+                  <td className="px-4 py-2 text-end tabular-nums text-muted-foreground">
                     {d.invoiceCount > 0
                       ? formatPKR(Math.round(d.invoicedPaisa / d.invoiceCount))
                       : "—"}
@@ -218,13 +227,14 @@ async function Profit({
   period: ReturnType<typeof resolvePeriod>;
   basis: RevenueBasis;
 }) {
+  const t = await getT();
   const [p, settings] = await Promise.all([
     fetchProfitSummary(period, basis),
     getSettings(),
   ]);
 
   const steps = [
-    { label: `Revenue (${BASIS_LABEL[basis].toLowerCase()})`, paisa: p.revenuePaisa },
+    { label: t("Revenue ({0})", t(BASIS_LABEL[basis]).toLowerCase()), paisa: p.revenuePaisa },
     { label: "Parts cost", paisa: -p.partsCostPaisa },
     { label: "Gross profit", paisa: p.grossProfitPaisa, strong: true },
     { label: "Expenses", paisa: -p.expensesPaisa },
@@ -244,7 +254,7 @@ async function Profit({
                 s.final && "text-lg",
               )}
             >
-              <span>{s.label}</span>
+              <span>{t(s.label)}</span>
               <span
                 className={cn(
                   "tabular-nums",
@@ -264,26 +274,19 @@ async function Profit({
       <Card className="bg-muted/40">
         <CardContent className="space-y-1 text-xs text-muted-foreground">
           <p>
-            Gross profit is revenue minus <strong>parts</strong> cost. Labour
-            has no direct cost in this model — mechanic hours are not tracked,
-            so this is not a fully costed figure.
+            {rich(t("Gross profit is revenue minus {0} cost. Labour has no direct cost in this model — mechanic hours are not tracked, so this is not a fully costed figure."), <strong>{t("parts")}</strong>)}
           </p>
           {basis === "collected" ? (
             <p>
-              Parts cost is attributed to the invoice&rsquo;s issue date, not
-              the day the money arrived. Matching the two exactly is an
-              accounting exercise; this is an approximation, stated plainly.
+              {t("Parts cost is attributed to the invoice’s issue date, not the day the money arrived. Matching the two exactly is an accounting exercise; this is an approximation, stated plainly.")}
             </p>
           ) : null}
           <p>
-            Parts are costed on the job card and never entered as expenses —
-            recording them twice would halve the apparent profit.
+            {t("Parts are costed on the job card and never entered as expenses — recording them twice would halve the apparent profit.")}
           </p>
           {p.partsWithoutCost > 0 ? (
             <p className="text-amber-700 dark:text-amber-300">
-              {p.partsWithoutCost} part
-              {p.partsWithoutCost === 1 ? " has" : "s have"} no cost recorded,
-              so profit reads higher than it is.
+              {t("{0} part{1} no cost recorded, so profit reads higher than it is.", p.partsWithoutCost, p.partsWithoutCost === 1 ? t(" has") : t("s have"))}
             </p>
           ) : null}
         </CardContent>
@@ -292,7 +295,7 @@ async function Profit({
       {p.expensesByCategory.length > 0 ? (
         <Card className="overflow-hidden p-0">
           <p className="border-b border-border px-4 py-2 text-xs text-muted-foreground">
-            Expenses by category
+            {t("Expenses by category")}
           </p>
           <ul className="divide-y divide-border">
             {p.expensesByCategory.map((c) => (
@@ -314,13 +317,13 @@ async function Profit({
 /* ── receivables ─────────────────────────────────────────────────────── */
 
 async function Receivables() {
+  const t = await getT();
   const rows = await fetchReceivablesAgeing();
 
   return (
     <>
       <p className="mb-4 text-sm text-muted-foreground">
-        Every unpaid and part-paid invoice, oldest first. Not period-bound —
-        this is what is owed right now.
+        {t("Every unpaid and part-paid invoice, oldest first. Not period-bound — this is what is owed right now.")}
       </p>
       <ReceivablesTable rows={rows} />
     </>
@@ -334,47 +337,44 @@ async function Operations({
 }: {
   period: ReturnType<typeof resolvePeriod>;
 }) {
+  const t = await getT();
   const s = await fetchOperationsStats(period);
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card>
         <CardContent>
-          <p className="mb-3 text-xs text-muted-foreground">Jobs by status</p>
+          <p className="mb-3 text-xs text-muted-foreground">{t("Jobs by status")}</p>
           <ul className="space-y-1 text-sm">
             {s.byStatus.length === 0 ? (
-              <li className="text-muted-foreground">No jobs in this period.</li>
+              <li className="text-muted-foreground">{t("No jobs in this period.")}</li>
             ) : (
               s.byStatus.map((r) => (
                 <li key={r.status} className="flex justify-between">
-                  <span>{STATUS_LABEL[r.status as JobStatus] ?? r.status}</span>
+                  <span>{t(STATUS_LABEL[r.status as JobStatus]) ?? r.status}</span>
                   <span className="tabular-nums">{r.n}</span>
                 </li>
               ))
             )}
           </ul>
           <p className="mt-4 text-xs text-muted-foreground">
-            Average turnaround
+            {t("Average turnaround")}
           </p>
           <p className="text-2xl font-semibold tabular-nums">
-            {s.averageTurnaroundHours === null
-              ? "—"
-              : s.averageTurnaroundHours >= 24
-                ? `${(s.averageTurnaroundHours / 24).toFixed(1)} days`
-                : `${s.averageTurnaroundHours} hours`}
+            {s.averageTurnaroundHours === null ? "—" : s.averageTurnaroundHours >= 24 ? t("{0} days", (s.averageTurnaroundHours / 24).toFixed(1)) : t("{0} hours", s.averageTurnaroundHours)}
           </p>
           <p className="text-xs text-muted-foreground">
-            From arrival to delivery, for cars delivered in this period.
+            {t("From arrival to delivery, for cars delivered in this period.")}
           </p>
         </CardContent>
       </Card>
 
       <Card>
         <CardContent>
-          <p className="mb-3 text-xs text-muted-foreground">Busiest weekday</p>
+          <p className="mb-3 text-xs text-muted-foreground">{t("Busiest weekday")}</p>
           <ul className="space-y-1 text-sm">
             {s.busiestWeekday.length === 0 ? (
-              <li className="text-muted-foreground">Nothing yet.</li>
+              <li className="text-muted-foreground">{t("Nothing yet.")}</li>
             ) : (
               s.busiestWeekday.map((r) => (
                 <li key={r.weekday} className="flex justify-between">
@@ -390,7 +390,7 @@ async function Operations({
       <Card>
         <CardContent>
           <p className="mb-3 text-xs text-muted-foreground">
-            Top services by frequency
+            {t("Top services by frequency")}
           </p>
           <ol className="space-y-1 text-sm">
             {s.topServices.map((r) => (
@@ -406,7 +406,7 @@ async function Operations({
       <Card>
         <CardContent>
           <p className="mb-3 text-xs text-muted-foreground">
-            Top customers by spend (invoiced)
+            {t("Top customers by spend (invoiced)")}
           </p>
           <ol className="space-y-1 text-sm">
             {s.topCustomers.map((r) => (
@@ -427,7 +427,7 @@ async function Operations({
   );
 }
 
-function Stat({
+async function Stat({
   label,
   value,
   sub,
@@ -442,6 +442,7 @@ function Stat({
   changeLabel?: string;
   emphasis?: boolean;
 }) {
+  const t = await getT();
   return (
     <Card className={cn("p-4", emphasis && "border-foreground/30")}>
       <p className="text-xs text-muted-foreground">{label}</p>
@@ -457,9 +458,7 @@ function Stat({
                 : "text-destructive",
           )}
         >
-          {change === null
-            ? `no ${changeLabel} to compare`
-            : `${change >= 0 ? "+" : ""}${change}% vs ${changeLabel}`}
+          {change === null ? t("no {0} to compare", changeLabel) : t("{0}{1}% vs {2}", change >= 0 ? "+" : "", change, changeLabel)}
         </p>
       ) : null}
       {sub ? <p className="text-xs text-muted-foreground">{sub}</p> : null}

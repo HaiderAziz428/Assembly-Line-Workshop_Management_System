@@ -6,19 +6,22 @@ declare module "next-auth" {
   interface Session {
     user: {
       id: string;
-      role: UserRole;
+      role?: UserRole;
+      sessionKey?: string;
     } & DefaultSession["user"];
   }
 
   interface User {
     role?: UserRole;
+    sessionKey?: string;
   }
 }
 
 declare module "next-auth/jwt" {
   interface JWT {
     id?: string;
-    /** Present now so Phase-N role checks are a feature, not a migration. */
     role?: UserRole;
+    /** Fingerprint of the password hash. See lib/session-key.ts. */
+    sessionKey?: string;
   }
 }

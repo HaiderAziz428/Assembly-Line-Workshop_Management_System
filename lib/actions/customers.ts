@@ -4,6 +4,8 @@ import { and, count, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { DESTRUCTIVE_ROLES, getCurrentUser, requireUser } from "@/lib/auth-guard";
+import { isAdminRole } from "@/lib/permissions";
+import { classifyQuery, escapeLike } from "@/lib/search";
 import { pageSchema, queryTextSchema } from "@/lib/validation/queries";
 import { db } from "@/lib/db";
 import { customers, job_cards, vehicles } from "@/lib/db/schema";
@@ -243,7 +245,7 @@ export async function listCustomers(page = 1): Promise<{
 }
 
 export async function getCustomer(id: string) {
-  await getCurrentUser();
+  const user = await getCurrentUser();
 
   const [customer] = await db
     .select()
@@ -283,7 +285,10 @@ export async function getCustomer(id: string) {
   return {
     customer,
     vehicles: ownedVehicles,
-    recentJobs: recentJobs.map((j) => ({ ...j, totalPaisa: Number(j.totalPaisa) })),
+    recentJobs: recentJobs.map((j) => ({
+      ...j,
+      totalPaisa: isAdminRole(user.role) ? Number(j.totalPaisa) : null,
+    })),
   };
 }
 
@@ -294,7 +299,8 @@ export async function searchCustomersForPicker(query: string) {
   const q = queryTextSchema.parse(query);
   if (q.length < 2) return [];
 
-  const normalised = normalisePhone(q);
+  const { phoneFragment } = classifyQuery(q);
+  const nameLike = `%${escapeLike(q)}%`;
 
   return db
     .select({ id: customers.id, name: customers.name, phone: customers.phone })
@@ -303,8 +309,8 @@ export async function searchCustomersForPicker(query: string) {
       and(
         isNull(customers.deletedAt),
         sql`(
-          ${customers.name} ilike ${"%" + q + "%"}
-          or ${customers.phoneNormalised} like ${normalised + "%"}
+          ${customers.name} ilike ${nameLike}
+          or (${phoneFragment} <> '' and ${customers.phoneNormalised} like ${"%" + phoneFragment + "%"})
           or similarity(${customers.name}, ${q}) > 0.2
         )`,
       ),

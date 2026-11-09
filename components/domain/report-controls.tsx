@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { BASIS_HELP, BASIS_LABEL, type RevenueBasis } from "@/lib/reports/labels";
 import type { PeriodKey } from "@/lib/periods";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/client";
 
 const PERIODS: { key: PeriodKey; label: string }[] = [
   { key: "today", label: "Today" },
@@ -29,6 +30,7 @@ function withParam(
 }
 
 export function PeriodPicker({ active }: { active: PeriodKey }) {
+  const t = useT();
   const pathname = usePathname();
   const params = useSearchParams();
 
@@ -46,7 +48,7 @@ export function PeriodPicker({ active }: { active: PeriodKey }) {
               : "border-border text-muted-foreground",
           )}
         >
-          {p.label}
+          {t(p.label)}
         </Link>
       ))}
     </div>
@@ -59,6 +61,7 @@ export function PeriodPicker({ active }: { active: PeriodKey }) {
  * pays the rent.
  */
 export function BasisToggle({ active }: { active: RevenueBasis }) {
+  const t = useT();
   const pathname = usePathname();
   const params = useSearchParams();
 
@@ -77,11 +80,11 @@ export function BasisToggle({ active }: { active: RevenueBasis }) {
                 : "text-muted-foreground",
             )}
           >
-            {BASIS_LABEL[b]}
+            {t(BASIS_LABEL[b])}
           </Link>
         ))}
       </div>
-      <p className="mt-1.5 text-xs text-muted-foreground">{BASIS_HELP[active]}</p>
+      <p className="mt-1.5 text-xs text-muted-foreground">{t(BASIS_HELP[active])}</p>
     </div>
   );
 }
@@ -94,19 +97,20 @@ export function DayBars({
   rows: { day: string; label: string; paisa: number }[];
   basis: RevenueBasis;
 }) {
+  const t = useT();
   const max = Math.max(1, ...rows.map((r) => r.paisa));
 
   return (
     <Card className="p-4">
       <p className="mb-3 text-xs text-muted-foreground">
-        {BASIS_LABEL[basis]} by day
+        {t("{0} by day", t(BASIS_LABEL[basis]))}
       </p>
       <div className="flex h-40 items-end gap-1 overflow-x-auto">
         {rows.map((r) => (
           <div
             key={r.day}
             className="flex min-w-4 flex-1 flex-col items-center justify-end gap-1"
-            title={`${r.label}: ${(r.paisa / 100).toLocaleString("en-PK")}`}
+            title={`${t(r.label)}: ${(r.paisa / 100).toLocaleString("en-PK")}`}
           >
             <div
               className={cn(
@@ -116,7 +120,7 @@ export function DayBars({
               style={{ height: `${Math.max(2, (r.paisa / max) * 100)}%` }}
             />
             <span className="w-full truncate text-center text-[9px] text-muted-foreground">
-              {r.label}
+              {t(r.label)}
             </span>
           </div>
         ))}

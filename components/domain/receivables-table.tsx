@@ -15,6 +15,8 @@ import {
 } from "@/lib/reports/labels";
 import { WORKSHOP_NAME, WORKSHOP_PHONE } from "@/lib/workshop";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/client";
+import { rich } from "@/lib/i18n/rich";
 
 const BUCKET_TONE: Record<AgeingBucket, string> = {
   "0-7": "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
@@ -49,6 +51,7 @@ function reminderText(row: AgeingRow, origin: string): string {
 }
 
 export function ReceivablesTable({ rows }: { rows: AgeingRow[] }) {
+  const t = useT();
   const totals = ORDER.map((bucket) => {
     const inBucket = rows.filter((r) => r.bucket === bucket);
     return {
@@ -63,7 +66,7 @@ export function ReceivablesTable({ rows }: { rows: AgeingRow[] }) {
   if (rows.length === 0) {
     return (
       <Card className="p-8 text-center text-sm text-muted-foreground">
-        Nothing outstanding. Everything issued has been paid.
+        {t("Nothing outstanding. Everything issued has been paid.")}
       </Card>
     );
   }
@@ -71,24 +74,24 @@ export function ReceivablesTable({ rows }: { rows: AgeingRow[] }) {
   return (
     <>
       <div className="mb-4 grid gap-3 sm:grid-cols-4">
-        {totals.map((t) => (
-          <Card key={t.bucket} className="p-3">
+        {totals.map((total) => (
+          <Card key={total.bucket} className="p-3">
             <p className="text-xs text-muted-foreground">
-              {BUCKET_LABEL[t.bucket]}
+              {t(BUCKET_LABEL[total.bucket])}
             </p>
             <p className="mt-1 text-xl font-semibold tabular-nums">
-              {formatPKR(t.totalPaisa)}
+              {formatPKR(total.totalPaisa)}
             </p>
             <p className="text-xs text-muted-foreground">
-              {t.count} {t.count === 1 ? "invoice" : "invoices"}
+              {total.count} {total.count === 1 ? t("invoice") : t("invoices")}
             </p>
           </Card>
         ))}
       </div>
 
       <Card className="mb-4 px-4 py-3">
-        <span className="text-xs text-muted-foreground">Total outstanding</span>
-        <span className="ml-3 text-2xl font-semibold tabular-nums">
+        <span className="text-xs text-muted-foreground">{t("Total outstanding")}</span>
+        <span className="ms-3 text-2xl font-semibold tabular-nums">
           {formatPKR(grandTotal)}
         </span>
       </Card>
@@ -107,7 +110,7 @@ export function ReceivablesTable({ rows }: { rows: AgeingRow[] }) {
                   BUCKET_TONE[r.bucket],
                 )}
               >
-                {r.daysOutstanding}d
+                {t("{0}d", r.daysOutstanding)}
               </span>
 
               <span className="min-w-0 flex-1">
@@ -132,14 +135,13 @@ export function ReceivablesTable({ rows }: { rows: AgeingRow[] }) {
                 </span>
               </Link>
 
-              <span className="w-28 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
-                {formatPKR(r.totalPaisa)} total
-                {r.paidPaisa > 0 ? (
-                  <span className="block">{formatPKR(r.paidPaisa)} paid</span>
-                ) : null}
+              <span className="w-28 shrink-0 text-end text-xs text-muted-foreground tabular-nums">
+                {rich(t("{0} total{1}"), formatPKR(r.totalPaisa), r.paidPaisa > 0 ? (
+                  <span className="block">{t("{0} paid", formatPKR(r.paidPaisa))}</span>
+                ) : null)}
               </span>
 
-              <span className="w-28 shrink-0 text-right font-semibold tabular-nums">
+              <span className="w-28 shrink-0 text-end font-semibold tabular-nums">
                 {formatPKR(r.balancePaisa)}
               </span>
 
@@ -159,7 +161,7 @@ export function ReceivablesTable({ rows }: { rows: AgeingRow[] }) {
                 }
               >
                 <MessageCircle className="size-4" aria-hidden />
-                Remind
+                {t("Remind")}
               </Button>
             </li>
           ))}

@@ -17,9 +17,10 @@ import {
 import { searchStock, type StockRow } from "@/lib/actions/stock";
 import type { ItemKind, JobItem, PartSource } from "@/lib/db/schema";
 import { lineTotalPaisa } from "@/lib/jobs";
-import { shortfallWarning, UNIT_LABEL } from "@/lib/stock";
+import { roundQty, shortfallWarning, UNIT_LABEL } from "@/lib/stock";
 import { formatPKR, toPaisa } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/client";
 
 type Draft = {
   kind: ItemKind;
@@ -61,11 +62,14 @@ export function LineItemsEditor({
   jobCardId,
   items,
   readOnly,
+  canSeeCosts,
 }: {
   jobCardId: string;
   items: JobItem[];
   readOnly?: boolean;
+  canSeeCosts: boolean;
 }) {
+  const t = useT();
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const subtotal = items.reduce(
@@ -80,12 +84,12 @@ export function LineItemsEditor({
       <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] text-sm">
           <thead>
-            <tr className="border-b border-border text-left text-xs text-muted-foreground">
-              <th className="px-3 py-2 font-medium">Description</th>
-              <th className="w-20 px-3 py-2 text-right font-medium">Qty</th>
-              <th className="w-28 px-3 py-2 text-right font-medium">Rate</th>
-              <th className="w-24 px-3 py-2 text-right font-medium">Discount</th>
-              <th className="w-28 px-3 py-2 text-right font-medium">Total</th>
+            <tr className="border-b border-border text-start text-xs text-muted-foreground">
+              <th className="px-3 py-2 font-medium">{t("Description")}</th>
+              <th className="w-20 px-3 py-2 text-end font-medium">{t("Qty")}</th>
+              <th className="w-28 px-3 py-2 text-end font-medium">{t("Rate")}</th>
+              <th className="w-24 px-3 py-2 text-end font-medium">{t("Discount")}</th>
+              <th className="w-28 px-3 py-2 text-end font-medium">{t("Total")}</th>
               <th className="w-20 px-3 py-2" />
             </tr>
           </thead>
@@ -97,7 +101,7 @@ export function LineItemsEditor({
                   colSpan={6}
                   className="px-3 py-6 text-center text-sm text-muted-foreground"
                 >
-                  No work recorded yet.
+                  {t("No work recorded yet.")}
                 </td>
               </tr>
             ) : (
@@ -107,6 +111,7 @@ export function LineItemsEditor({
                     key={item.id}
                     jobCardId={jobCardId}
                     existing={item}
+                    canSeeCosts={canSeeCosts}
                     onDone={() => setEditingId(null)}
                     onCancel={() => setEditingId(null)}
                   />
@@ -126,30 +131,30 @@ export function LineItemsEditor({
           {items.length > 0 ? (
             <tfoot className="border-t border-border">
               <tr>
-                <td colSpan={4} className="px-3 py-1.5 text-right text-muted-foreground">
-                  Subtotal
+                <td colSpan={4} className="px-3 py-1.5 text-end text-muted-foreground">
+                  {t("Subtotal")}
                 </td>
-                <td className="px-3 py-1.5 text-right tabular-nums">
+                <td className="px-3 py-1.5 text-end tabular-nums">
                   {formatPKR(subtotal)}
                 </td>
                 <td />
               </tr>
               {discount > 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-3 py-1.5 text-right text-muted-foreground">
-                    Discount
+                  <td colSpan={4} className="px-3 py-1.5 text-end text-muted-foreground">
+                    {t("Discount")}
                   </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
+                  <td className="px-3 py-1.5 text-end tabular-nums">
                     −{formatPKR(discount)}
                   </td>
                   <td />
                 </tr>
               ) : null}
               <tr className="border-t border-border">
-                <td colSpan={4} className="px-3 py-2 text-right font-medium">
-                  Total
+                <td colSpan={4} className="px-3 py-2 text-end font-medium">
+                  {t("Total")}
                 </td>
-                <td className="px-3 py-2 text-right text-base font-semibold tabular-nums">
+                <td className="px-3 py-2 text-end text-base font-semibold tabular-nums">
                   {formatPKR(total)}
                 </td>
                 <td />
@@ -159,7 +164,9 @@ export function LineItemsEditor({
         </table>
       </div>
 
-      {!readOnly ? <AddRows jobCardId={jobCardId} /> : null}
+      {!readOnly ? (
+        <AddRows jobCardId={jobCardId} canSeeCosts={canSeeCosts} />
+      ) : null}
     </div>
   );
 }
@@ -175,6 +182,7 @@ function ReadRow({
   readOnly?: boolean;
   onEdit: () => void;
 }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
@@ -182,7 +190,7 @@ function ReadRow({
     startTransition(async () => {
       const result = await deleteJobItem(item.id, jobCardId);
       if (!result.ok) {
-        toast.error(result.error);
+        toast.error(t(result.error));
         return;
       }
       router.refresh();
@@ -211,14 +219,14 @@ function ReadRow({
           ) : null}
         </span>
       </td>
-      <td className="px-3 py-2 text-right tabular-nums">{Number(item.qty)}</td>
-      <td className="px-3 py-2 text-right tabular-nums">
+      <td className="px-3 py-2 text-end tabular-nums">{Number(item.qty)}</td>
+      <td className="px-3 py-2 text-end tabular-nums">
         {formatPKR(item.unitPricePaisa)}
       </td>
-      <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">
+      <td className="px-3 py-2 text-end tabular-nums text-muted-foreground">
         {item.discountPaisa > 0 ? `−${formatPKR(item.discountPaisa)}` : "—"}
       </td>
-      <td className="px-3 py-2 text-right font-medium tabular-nums">
+      <td className="px-3 py-2 text-end font-medium tabular-nums">
         {formatPKR(item.lineTotalPaisa)}
       </td>
       <td className="px-3 py-2">
@@ -228,7 +236,7 @@ function ReadRow({
               type="button"
               variant="ghost"
               size="icon-sm"
-              aria-label={`Edit ${item.description}`}
+              aria-label={t("Edit {0}", item.description)}
               onClick={onEdit}
             >
               <Pencil className="size-3.5" aria-hidden />
@@ -237,7 +245,7 @@ function ReadRow({
               type="button"
               variant="ghost"
               size="icon-sm"
-              aria-label={`Remove ${item.description}`}
+              aria-label={t("Remove {0}", item.description)}
               onClick={remove}
               disabled={pending}
             >
@@ -251,7 +259,14 @@ function ReadRow({
 }
 
 /** The two always-available entry rows, one per kind. */
-function AddRows({ jobCardId }: { jobCardId: string }) {
+function AddRows({
+  jobCardId,
+  canSeeCosts,
+}: {
+  jobCardId: string;
+  canSeeCosts: boolean;
+}) {
+  const t = useT();
   const [adding, setAdding] = useState<ItemKind | null>(null);
 
   if (!adding) {
@@ -259,11 +274,11 @@ function AddRows({ jobCardId }: { jobCardId: string }) {
       <div className="flex flex-wrap gap-2 border-t border-border p-3">
         <Button type="button" variant="outline" onClick={() => setAdding("labour")}>
           <Plus className="size-4" aria-hidden />
-          Add labour
+          {t("Add labour")}
         </Button>
         <Button type="button" variant="outline" onClick={() => setAdding("part")}>
           <Plus className="size-4" aria-hidden />
-          Add part
+          {t("Add part")}
         </Button>
       </div>
     );
@@ -276,6 +291,7 @@ function AddRows({ jobCardId }: { jobCardId: string }) {
           <EntryRow
             jobCardId={jobCardId}
             kind={adding}
+            canSeeCosts={canSeeCosts}
             onDone={() => setAdding(adding)}
             onCancel={() => setAdding(null)}
           />
@@ -289,15 +305,18 @@ function EntryRow({
   jobCardId,
   kind,
   existing,
+  canSeeCosts,
   onDone,
   onCancel,
 }: {
   jobCardId: string;
   kind?: ItemKind;
   existing?: JobItem;
+  canSeeCosts: boolean;
   onDone: () => void;
   onCancel: () => void;
 }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -394,7 +413,7 @@ function EntryRow({
         : await addJobItem(fd);
 
       if (!result.ok) {
-        setError(result.error);
+        setError(t(result.error));
         return;
       }
 
@@ -426,11 +445,14 @@ function EntryRow({
 
   // A warning, never a block.
   const shortfall =
-    draft.partSource === "stock" && draft.stockOnHand !== null
-      ? shortfallWarning(
-          draft.stockName || "this item",
+    draft.partSource === "stock" &&
+    draft.stockOnHand !== null &&
+    shortfallWarning(draft.stockName, draft.stockOnHand, Number(draft.qty) || 0)
+      ? t(
+          "Only {0} of {1} on the shelf. Recording this takes it to {2} — the count needs reconciling.",
           draft.stockOnHand,
-          Number(draft.qty) || 0,
+          draft.stockName || t("this item"),
+          roundQty(draft.stockOnHand - (Number(draft.qty) || 0)),
         )
       : null;
 
@@ -441,14 +463,14 @@ function EntryRow({
           <div className="flex flex-wrap items-end gap-2">
             <div className="min-w-[12rem] flex-1">
               <label className="mb-1 block text-[11px] text-muted-foreground">
-                {isPart ? "Part" : "Labour"}
+                {isPart ? t("Part") : t("Labour")}
               </label>
               <Input
                 ref={descRef}
                 value={draft.description}
                 onChange={(e) => set({ description: e.target.value })}
                 list={descListId}
-                placeholder={isPart ? "Oil filter" : "Engine oil change"}
+                placeholder={isPart ? t("Oil filter") : t("Engine oil change")}
                 className="h-10"
                 autoComplete="off"
               />
@@ -461,43 +483,43 @@ function EntryRow({
 
             <div className="w-16">
               <label className="mb-1 block text-[11px] text-muted-foreground">
-                Qty
+                {t("Qty")}
               </label>
               <Input
                 value={draft.qty}
                 onChange={(e) => set({ qty: e.target.value })}
                 inputMode="decimal"
-                className="h-10 text-right tabular-nums"
+                className="h-10 text-end tabular-nums"
               />
             </div>
 
             <div className="w-28">
               <label className="mb-1 block text-[11px] text-muted-foreground">
-                Rate (Rs)
+                {t("Rate (Rs)")}
               </label>
               <Input
                 value={draft.unitPrice}
                 onChange={(e) => set({ unitPrice: e.target.value })}
                 inputMode="decimal"
-                className="h-10 text-right tabular-nums"
+                className="h-10 text-end tabular-nums"
               />
             </div>
 
             <div className="w-24">
               <label className="mb-1 block text-[11px] text-muted-foreground">
-                Discount
+                {t("Discount")}
               </label>
               <Input
                 value={draft.discount}
                 onChange={(e) => set({ discount: e.target.value })}
                 inputMode="decimal"
-                className="h-10 text-right tabular-nums"
+                className="h-10 text-end tabular-nums"
               />
             </div>
 
-            <div className="w-24 text-right">
+            <div className="w-24 text-end">
               <span className="mb-1 block text-[11px] text-muted-foreground">
-                Total
+                {t("Total")}
               </span>
               <span className="block h-10 leading-10 font-medium tabular-nums">
                 {previewTotal === null ? "—" : formatPKR(previewTotal)}
@@ -509,7 +531,7 @@ function EntryRow({
             <div className="flex flex-wrap items-end gap-2">
               <div>
                 <label className="mb-1 block text-[11px] text-muted-foreground">
-                  Source (required)
+                  {t("Source (required)")}
                 </label>
                 <div className="flex gap-1">
                   {(["stock", "market"] as const).map((s) => (
@@ -543,6 +565,7 @@ function EntryRow({
 
               {draft.partSource === "stock" ? (
                 <StockPicker
+                  canManageStock={canSeeCosts}
                   picked={
                     draft.stockItemId
                       ? {
@@ -580,13 +603,13 @@ function EntryRow({
                 <>
                   <div className="min-w-[9rem] flex-1">
                     <label className="mb-1 block text-[11px] text-muted-foreground">
-                      Vendor
+                      {t("Vendor")}
                     </label>
                     <Input
                       value={draft.vendor}
                       onChange={(e) => set({ vendor: e.target.value })}
                       list={vendorListId}
-                      placeholder="Which shop"
+                      placeholder={t("Which shop")}
                       className="h-10"
                       autoComplete="off"
                     />
@@ -598,14 +621,16 @@ function EntryRow({
                   </div>
                   <div className="w-28">
                     <label className="mb-1 block text-[11px] text-muted-foreground">
-                      Cost (Rs)
+                      {t("Cost (Rs)")}
                     </label>
                     <Input
                       value={draft.cost}
                       onChange={(e) => set({ cost: e.target.value })}
                       inputMode="decimal"
-                      className="h-10 text-right tabular-nums"
-                      placeholder="What we paid"
+                      className="h-10 text-end tabular-nums"
+                      placeholder={
+                        existing && !canSeeCosts ? t("Leave as is") : t("What we paid")
+                      }
                     />
                   </div>
                 </>
@@ -618,27 +643,26 @@ function EntryRow({
               role="status"
               className="rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
             >
-              {shortfall} It will still be recorded — the part is already in
-              the mechanic&rsquo;s hand.
+              {t("{0} It will still be recorded — the part is already in the mechanic’s hand.", t(shortfall))}
             </p>
           ) : null}
 
           {error ? (
             <p role="alert" className="text-sm text-destructive">
-              {error}
+              {t(error)}
             </p>
           ) : null}
 
           <div className="flex items-center gap-2">
             <Button type="button" onClick={save} disabled={pending}>
-              {pending ? "Saving…" : existing ? "Save" : "Add line"}
+              {pending ? t("Saving…") : existing ? t("Save") : t("Add line")}
             </Button>
             <Button type="button" variant="ghost" onClick={onCancel}>
               <X className="size-4" aria-hidden />
-              Done
+              {t("Done")}
             </Button>
             <span className="text-xs text-muted-foreground">
-              Enter saves and starts the next line
+              {t("Enter saves and starts the next line")}
             </span>
           </div>
         </div>
@@ -653,14 +677,17 @@ function EntryRow({
  * editable, because this job's price is not always the list price.
  */
 function StockPicker({
+  canManageStock,
   picked,
   onPick,
   onClear,
 }: {
+  canManageStock: boolean;
   picked: { id: string; name: string; onHand: number | null; unit: string } | null;
   onPick: (row: StockRow) => void;
   onClear: () => void;
 }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState<StockRow[]>([]);
   const [pending, startTransition] = useTransition();
@@ -677,20 +704,20 @@ function StockPicker({
     return (
       <div className="min-w-[14rem] flex-1">
         <label className="mb-1 block text-[11px] text-muted-foreground">
-          From the shelf
+          {t("From the shelf")}
         </label>
         <div className="flex h-10 items-center gap-2 rounded-lg border border-border bg-muted/40 px-2 text-sm">
           <span className="min-w-0 flex-1 truncate">{picked.name}</span>
           {picked.onHand !== null ? (
             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-              {picked.onHand} {UNIT_LABEL[picked.unit as "pc"] ?? picked.unit}
+              {picked.onHand} {t(UNIT_LABEL[picked.unit as "pc"]) ?? picked.unit}
             </span>
           ) : null}
           <Button
             type="button"
             variant="ghost"
             size="icon-xs"
-            aria-label="Choose a different item"
+            aria-label={t("Choose a different item")}
             onClick={onClear}
           >
             <X className="size-3.5" aria-hidden />
@@ -706,13 +733,13 @@ function StockPicker({
         htmlFor="stock-search"
         className="mb-1 block text-[11px] text-muted-foreground"
       >
-        Shelf item (required)
+        {t("Shelf item (required)")}
       </label>
       <Input
         id="stock-search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search the shelf…"
+        placeholder={t("Search the shelf…")}
         className="h-10"
         autoComplete="off"
       />
@@ -723,7 +750,7 @@ function StockPicker({
               <button
                 type="button"
                 onClick={() => onPick(r)}
-                className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-sm hover:bg-muted"
+                className="flex w-full items-center gap-2 px-2 py-1.5 text-start text-sm hover:bg-muted"
               >
                 <span className="min-w-0 flex-1 truncate">{r.name}</span>
                 <span
@@ -734,7 +761,7 @@ function StockPicker({
                       : "text-muted-foreground",
                   )}
                 >
-                  {r.qtyOnHand} {UNIT_LABEL[r.unit]}
+                  {r.qtyOnHand} {t(UNIT_LABEL[r.unit])}
                 </span>
               </button>
             </li>
@@ -742,7 +769,7 @@ function StockPicker({
         </ul>
       ) : query.trim().length >= 2 && !pending ? (
         <p className="mt-1 text-xs text-muted-foreground">
-          Nothing on the shelf matches. Use Market instead, or add it in Stock.
+          {t("Nothing on the shelf matches. Use Market instead{0}", canManageStock ? t(", or add it in Stock.") : ".")}
         </p>
       ) : null}
     </div>

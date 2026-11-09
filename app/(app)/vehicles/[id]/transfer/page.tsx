@@ -6,12 +6,17 @@ import { TransferForm } from "@/components/domain/transfer-form";
 import { Card, CardContent } from "@/components/ui/card";
 import { getVehicle } from "@/lib/actions/vehicles";
 import { formatPhone, formatReg } from "@/lib/phone";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Transfer owner" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Transfer owner") };
+}
 
 export default async function TransferPage({
   params,
 }: PageProps<"/vehicles/[id]/transfer">) {
+  const t = await getT();
   const { id } = await params;
   const record = await getVehicle(id);
   if (!record) notFound();
@@ -19,8 +24,8 @@ export default async function TransferPage({
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader
-        title={`Transfer ${formatReg(record.vehicle.registration)}`}
-        description={`Currently owned by ${record.owner.name} · ${formatPhone(record.owner.phone)}`}
+        title={t("Transfer {0}", formatReg(record.vehicle.registration))}
+        description={t("Currently owned by {0} · {1}", record.owner.name, formatPhone(record.owner.phone))}
       />
       <Card>
         <CardContent>

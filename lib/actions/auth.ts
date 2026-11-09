@@ -22,7 +22,8 @@ export async function loginAction(
 
   const next = formData.get("next");
   const redirectTo =
-    typeof next === "string" && next.startsWith("/") && !next.startsWith("//")
+    // Browsers read "/\evil.com" as "//evil.com", so both are refused.
+    typeof next === "string" && /^\/(?![/\\])/.test(next)
       ? next
       : "/dashboard";
 

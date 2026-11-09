@@ -7,8 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { changePassword } from "@/lib/actions/settings";
+import { useT } from "@/lib/i18n/client";
 
 export function ChangePasswordForm() {
+  const t = useT();
   const formRef = useRef<HTMLFormElement>(null);
   const [pending, startTransition] = useTransition();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -18,7 +20,7 @@ export function ChangePasswordForm() {
       const result = await changePassword(formData);
       if (!result.ok) {
         setFieldErrors(result.fieldErrors ?? {});
-        toast.error(result.error);
+        toast.error(t(result.error));
         return;
       }
       setFieldErrors({});
@@ -27,14 +29,14 @@ export function ChangePasswordForm() {
       // password left sitting in the box on a counter PC is the whole
       // problem this screen exists to fix.
       formRef.current?.reset();
-      toast.success("Password changed — use it next time you sign in");
+      toast.success(t("Password changed"));
     });
   }
 
   return (
     <form ref={formRef} action={onSubmit} className="space-y-5">
       <div className="space-y-2">
-        <Label htmlFor="currentPassword">Current password</Label>
+        <Label htmlFor="currentPassword">{t("Current password")}</Label>
         <Input
           id="currentPassword"
           name="currentPassword"
@@ -46,14 +48,14 @@ export function ChangePasswordForm() {
         />
         {fieldErrors.currentPassword ? (
           <p role="alert" className="text-sm text-destructive">
-            {fieldErrors.currentPassword}
+            {t(fieldErrors.currentPassword)}
           </p>
         ) : null}
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor="newPassword">New password</Label>
+          <Label htmlFor="newPassword">{t("New password")}</Label>
           <Input
             id="newPassword"
             name="newPassword"
@@ -66,17 +68,17 @@ export function ChangePasswordForm() {
             aria-invalid={Boolean(fieldErrors.newPassword) || undefined}
           />
           <p id="newPassword-help" className="text-xs text-muted-foreground">
-            At least 10 characters.
+            {t("At least 10 characters.")}
           </p>
           {fieldErrors.newPassword ? (
             <p role="alert" className="text-sm text-destructive">
-              {fieldErrors.newPassword}
+              {t(fieldErrors.newPassword)}
             </p>
           ) : null}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="confirmPassword">Repeat new password</Label>
+          <Label htmlFor="confirmPassword">{t("Repeat new password")}</Label>
           <Input
             id="confirmPassword"
             name="confirmPassword"
@@ -88,19 +90,18 @@ export function ChangePasswordForm() {
           />
           {fieldErrors.confirmPassword ? (
             <p role="alert" className="text-sm text-destructive">
-              {fieldErrors.confirmPassword}
+              {t(fieldErrors.confirmPassword)}
             </p>
           ) : null}
         </div>
       </div>
 
       <p className="text-xs text-muted-foreground">
-        This is the login the whole workshop shares. Changing it here does not
-        sign anyone out, but the new password is needed from the next sign-in.
+        {t("Changing it signs you out on every other phone and computer. You stay signed in here.")}
       </p>
 
       <Button type="submit" size="lg" className="h-11" disabled={pending}>
-        {pending ? "Changing…" : "Change password"}
+        {pending ? t("Changing…") : t("Change password")}
       </Button>
     </form>
   );

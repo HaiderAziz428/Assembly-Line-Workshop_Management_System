@@ -16,6 +16,8 @@ import {
   type DuplicateCustomer,
 } from "@/lib/actions/customers";
 import type { Customer } from "@/lib/db/schema";
+import { useT } from "@/lib/i18n/client";
+import { rich } from "@/lib/i18n/rich";
 
 export function CustomerForm({
   customer,
@@ -26,6 +28,7 @@ export function CustomerForm({
   defaultName?: string;
   defaultPhone?: string;
 }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -53,14 +56,14 @@ export function CustomerForm({
         : await createCustomer(formData);
 
       if (result.ok) {
-        toast.success(editing ? "Customer updated" : "Customer added");
+        toast.success(editing ? t("Customer updated") : t("Customer added"));
         router.push(`/customers/${result.data.id}`);
         return;
       }
 
       setFieldErrors(result.fieldErrors ?? {});
       setDuplicate(result.duplicate ?? null);
-      if (!result.duplicate) toast.error(result.error);
+      if (!result.duplicate) toast.error(t(result.error));
     });
   }
 
@@ -70,7 +73,7 @@ export function CustomerForm({
 
       <Field
         id="name"
-        label="Name"
+        label={t("Name")}
         required
         defaultValue={customer?.name ?? defaultName ?? ""}
         error={fieldErrors.name}
@@ -79,7 +82,7 @@ export function CustomerForm({
 
       <div className="space-y-2">
         <Label htmlFor="phone">
-          Phone <span className="text-muted-foreground">(required)</span>
+          {rich(t("Phone {0}"), <span className="text-muted-foreground">{t("(required)")}</span>)}
         </Label>
         <Input
           id="phone"
@@ -98,25 +101,23 @@ export function CustomerForm({
             role="alert"
             className="rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-sm"
           >
-            <span className="font-medium">{duplicate.name}</span> already has
-            this number —{" "}
-            <Link
+            {rich(t("{0} already has this number — {1}"), <span className="font-medium">{duplicate.name}</span>, <Link
               href={`/customers/${duplicate.id}`}
               className="font-medium underline underline-offset-2"
             >
-              open that record instead?
-            </Link>
+              {t("open that record instead?")}
+            </Link>)}
           </p>
         ) : fieldErrors.phone ? (
           <p role="alert" className="text-sm text-destructive">
-            {fieldErrors.phone}
+            {t(fieldErrors.phone)}
           </p>
         ) : null}
       </div>
 
       <Field
         id="altPhone"
-        label="Alternate phone"
+        label={t("Alternate phone")}
         type="tel"
         defaultValue={customer?.altPhone ?? ""}
         error={fieldErrors.altPhone}
@@ -124,13 +125,13 @@ export function CustomerForm({
 
       <Field
         id="address"
-        label="Address"
+        label={t("Address")}
         defaultValue={customer?.address ?? ""}
         error={fieldErrors.address}
       />
 
       <div className="space-y-2">
-        <Label htmlFor="notes">Notes</Label>
+        <Label htmlFor="notes">{t("Notes")}</Label>
         <Textarea
           id="notes"
           name="notes"
@@ -141,7 +142,7 @@ export function CustomerForm({
 
       <div className="flex gap-3 pt-2">
         <Button type="submit" size="lg" className="h-11" disabled={pending}>
-          {pending ? "Saving…" : editing ? "Save changes" : "Add customer"}
+          {pending ? t("Saving…") : editing ? t("Save changes") : t("Add customer")}
         </Button>
         <Button
           type="button"
@@ -150,7 +151,7 @@ export function CustomerForm({
           className="h-11"
           onClick={() => router.back()}
         >
-          Cancel
+          {t("Cancel")}
         </Button>
       </div>
     </form>
@@ -174,12 +175,13 @@ function Field({
   defaultValue?: string;
   autoFocus?: boolean;
 }) {
+  const t = useT();
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>
         {label}
         {required ? (
-          <span className="text-muted-foreground"> (required)</span>
+          <span className="text-muted-foreground">{" "}{t("(required)")}</span>
         ) : null}
       </Label>
       <Input
@@ -194,7 +196,7 @@ function Field({
       />
       {error ? (
         <p role="alert" className="text-sm text-destructive">
-          {error}
+          {t(error)}
         </p>
       ) : null}
     </div>

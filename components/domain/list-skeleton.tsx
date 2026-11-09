@@ -1,5 +1,6 @@
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getT } from "@/lib/i18n/server";
 
 /**
  * The shape of a list, before the list arrives.
@@ -8,16 +9,17 @@ import { Skeleton } from "@/components/ui/skeleton";
  * data lands — a layout that shifts under a thumb on a phone is how the
  * wrong job card gets opened.
  */
-export function ListSkeleton({
+export async function ListSkeleton({
   rows = 6,
   header = true,
 }: {
   rows?: number;
   header?: boolean;
 }) {
+  const t = await getT();
   return (
     <div className="space-y-6" aria-busy="true" aria-live="polite">
-      <span className="sr-only">Loading…</span>
+      <span className="sr-only">{t("Loading…")}</span>
 
       {header ? (
         <div className="space-y-2">
@@ -42,10 +44,11 @@ export function ListSkeleton({
 }
 
 /** For screens built from stacked cards rather than a list — the dashboard. */
-export function CardsSkeleton({ cards = 3 }: { cards?: number }) {
+export async function CardsSkeleton({ cards = 3 }: { cards?: number }) {
+  const t = await getT();
   return (
     <div className="space-y-4" aria-busy="true" aria-live="polite">
-      <span className="sr-only">Loading…</span>
+      <span className="sr-only">{t("Loading…")}</span>
       <div className="space-y-2">
         <Skeleton className="h-7 w-56" />
         <Skeleton className="h-4 w-80" />

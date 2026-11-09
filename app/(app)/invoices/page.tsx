@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth-guard";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -10,8 +11,12 @@ import { INVOICE_STATUS_LABEL, INVOICE_STATUS_TONE } from "@/lib/invoices";
 import { formatPKR } from "@/lib/money";
 import { formatReg } from "@/lib/phone";
 import { cn } from "@/lib/utils";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Invoices" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Invoices") };
+}
 
 const FILTERS = [
   { key: "outstanding", label: "Outstanding" },
@@ -45,6 +50,8 @@ function monthRange(): { from: Date; to: Date; label: string } {
 export default async function InvoicesPage({
   searchParams,
 }: PageProps<"/invoices">) {
+  const t = await getT();
+  await requireAdminPage();
   const { filter } = await searchParams;
   const active = typeof filter === "string" ? filter : "outstanding";
   const month = monthRange();
@@ -64,28 +71,28 @@ export default async function InvoicesPage({
   return (
     <>
       <PageHeader
-        title="Invoices"
-        description="Who owes what. Outstanding first, oldest first."
+        title={t("Invoices")}
+        description={t("Who owes what. Outstanding first, oldest first.")}
       />
 
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
         <Stat
-          label="Outstanding"
+          label={t("Outstanding")}
           value={formatPKR(totals.outstandingPaisa)}
-          sub={`${totals.outstandingCount} ${totals.outstandingCount === 1 ? "invoice" : "invoices"}`}
+          sub={`${totals.outstandingCount} ${totals.outstandingCount === 1 ? t("invoice") : t("invoices")}`}
           emphasis={totals.outstandingPaisa > 0}
         />
         <Stat
-          label={`Collected in ${month.label}`}
+          label={t("Collected in {0}", t(month.label))}
           value={formatPKR(totals.collectedPaisa)}
         />
         <Stat
-          label={`Issued in ${month.label}`}
+          label={t("Issued in {0}", t(month.label))}
           value={String(totals.issuedCount)}
         />
       </div>
 
-      <nav className="mb-4 flex gap-1 overflow-x-auto border-b border-border pb-px" aria-label="Invoice filters">
+      <nav className="mb-4 flex gap-1 overflow-x-auto border-b border-border pb-px" aria-label={t("Invoice filters")}>
         {FILTERS.map((f) => (
           <Link
             key={f.key}
@@ -98,16 +105,14 @@ export default async function InvoicesPage({
                 : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
-            {f.label}
+            {t(f.label)}
           </Link>
         ))}
       </nav>
 
       {rows.length === 0 ? (
         <Card className="p-8 text-center text-sm text-muted-foreground">
-          {active === "outstanding"
-            ? "Nothing outstanding. Everything issued has been paid."
-            : "No invoices here yet."}
+          {active === "outstanding" ? t("Nothing outstanding. Everything issued has been paid.") : t("No invoices here yet.")}
         </Card>
       ) : (
         <Card className="overflow-hidden p-0">
@@ -136,18 +141,18 @@ export default async function InvoicesPage({
                         INVOICE_STATUS_TONE[inv.status],
                       )}
                     >
-                      {INVOICE_STATUS_LABEL[inv.status]}
+                      {t(INVOICE_STATUS_LABEL[inv.status])}
                     </span>
-                    <span className="w-24 text-right text-xs text-muted-foreground tabular-nums">
+                    <span className="w-24 text-end text-xs text-muted-foreground tabular-nums">
                       {formatPK(inv.issuedAt)}
                     </span>
-                    <span className="w-28 text-right tabular-nums">
+                    <span className="w-28 text-end tabular-nums">
                       <span className="block text-sm font-medium">
                         {formatPKR(inv.totalPaisa)}
                       </span>
                       {owing ? (
                         <span className="block text-xs text-destructive">
-                          {formatPKR(balance)} due
+                          {t("{0} due", formatPKR(balance))}
                         </span>
                       ) : null}
                     </span>

@@ -20,6 +20,8 @@ import {
   type DuplicateVehicle,
 } from "@/lib/actions/vehicles";
 import { FUEL_TYPES, type Vehicle } from "@/lib/db/schema";
+import { useT } from "@/lib/i18n/client";
+import { rich } from "@/lib/i18n/rich";
 
 export function VehicleForm({
   vehicle,
@@ -34,6 +36,7 @@ export function VehicleForm({
   makes: string[];
   models: string[];
 }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -57,14 +60,14 @@ export function VehicleForm({
         : await createVehicle(formData);
 
       if (result.ok) {
-        toast.success(editing ? "Vehicle updated" : "Vehicle added");
+        toast.success(editing ? t("Vehicle updated") : t("Vehicle added"));
         router.push(`/vehicles/${result.data.id}`);
         return;
       }
 
       setFieldErrors(result.fieldErrors ?? {});
       setDuplicate(result.duplicate ?? null);
-      if (!result.duplicate) toast.error(result.error);
+      if (!result.duplicate) toast.error(t(result.error));
     });
   }
 
@@ -74,14 +77,14 @@ export function VehicleForm({
 
       <div className="space-y-2">
         <Label htmlFor="registration">
-          Registration <span className="text-muted-foreground">(required)</span>
+          {rich(t("Registration {0}"), <span className="text-muted-foreground">{t("(required)")}</span>)}
         </Label>
         <Input
           id="registration"
           name="registration"
           required
           autoFocus={!editing}
-          placeholder="MNA-1234"
+          placeholder={t("MNA-1234")}
           className="h-11 uppercase tabular-nums"
           defaultValue={vehicle?.registration ?? defaultRegistration ?? ""}
           onBlur={(e) => checkDuplicate(e.target.value)}
@@ -92,17 +95,16 @@ export function VehicleForm({
             role="alert"
             className="rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-sm"
           >
-            {duplicate.registration} is already registered —{" "}
-            <Link
+            {rich(t("{0} is already registered — {1}"), duplicate.registration, <Link
               href={`/vehicles/${duplicate.id}`}
               className="font-medium underline underline-offset-2"
             >
-              open that vehicle instead?
-            </Link>
+              {t("open that vehicle instead?")}
+            </Link>)}
           </p>
         ) : fieldErrors.registration ? (
           <p role="alert" className="text-sm text-destructive">
-            {fieldErrors.registration}
+            {t(fieldErrors.registration)}
           </p>
         ) : null}
       </div>
@@ -117,14 +119,14 @@ export function VehicleForm({
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="make">
-            Make <span className="text-muted-foreground">(required)</span>
+            {rich(t("Make {0}"), <span className="text-muted-foreground">{t("(required)")}</span>)}
           </Label>
           <Input
             id="make"
             name="make"
             required
             list={makesId}
-            placeholder="Toyota"
+            placeholder={t("Toyota")}
             className="h-11"
             defaultValue={vehicle?.make ?? ""}
             aria-invalid={Boolean(fieldErrors.make) || undefined}
@@ -140,14 +142,14 @@ export function VehicleForm({
 
         <div className="space-y-2">
           <Label htmlFor="model">
-            Model <span className="text-muted-foreground">(required)</span>
+            {rich(t("Model {0}"), <span className="text-muted-foreground">{t("(required)")}</span>)}
           </Label>
           <Input
             id="model"
             name="model"
             required
             list={modelsId}
-            placeholder="Corolla"
+            placeholder={t("Corolla")}
             className="h-11"
             defaultValue={vehicle?.model ?? ""}
             aria-invalid={Boolean(fieldErrors.model) || undefined}
@@ -160,7 +162,7 @@ export function VehicleForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="year">Year</Label>
+          <Label htmlFor="year">{t("Year")}</Label>
           <Input
             id="year"
             name="year"
@@ -174,13 +176,13 @@ export function VehicleForm({
           />
           {fieldErrors.year ? (
             <p role="alert" className="text-sm text-destructive">
-              {fieldErrors.year}
+              {t(fieldErrors.year)}
             </p>
           ) : null}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="colour">Colour</Label>
+          <Label htmlFor="colour">{t("Colour")}</Label>
           <Input
             id="colour"
             name="colour"
@@ -190,7 +192,7 @@ export function VehicleForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="chassisNo">Chassis number</Label>
+          <Label htmlFor="chassisNo">{t("Chassis number")}</Label>
           <Input
             id="chassisNo"
             name="chassisNo"
@@ -200,7 +202,7 @@ export function VehicleForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="engineNo">Engine number</Label>
+          <Label htmlFor="engineNo">{t("Engine number")}</Label>
           <Input
             id="engineNo"
             name="engineNo"
@@ -210,14 +212,14 @@ export function VehicleForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="fuelType">Fuel</Label>
+          <Label htmlFor="fuelType">{t("Fuel")}</Label>
           <select
             id="fuelType"
             name="fuelType"
             defaultValue={vehicle?.fuelType ?? ""}
             className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            <option value="">Not recorded</option>
+            <option value="">{t("Not recorded")}</option>
             {FUEL_TYPES.map((f) => (
               <option key={f} value={f}>
                 {f.toUpperCase()}
@@ -228,7 +230,7 @@ export function VehicleForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="notes">Notes</Label>
+        <Label htmlFor="notes">{t("Notes")}</Label>
         <Textarea
           id="notes"
           name="notes"
@@ -239,7 +241,7 @@ export function VehicleForm({
 
       <div className="flex gap-3 pt-2">
         <Button type="submit" size="lg" className="h-11" disabled={pending}>
-          {pending ? "Saving…" : editing ? "Save changes" : "Add vehicle"}
+          {pending ? t("Saving…") : editing ? t("Save changes") : t("Add vehicle")}
         </Button>
         <Button
           type="button"
@@ -248,7 +250,7 @@ export function VehicleForm({
           className="h-11"
           onClick={() => router.back()}
         >
-          Cancel
+          {t("Cancel")}
         </Button>
       </div>
     </form>

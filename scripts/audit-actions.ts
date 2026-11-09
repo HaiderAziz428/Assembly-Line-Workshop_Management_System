@@ -30,7 +30,7 @@ const NO_INPUT_ALLOWED: Record<string, string> = {
   "expenses.ts:defaultSpentOn": "takes nothing",
   "reminders.ts:listReminders": "takes nothing",
   "reminders.ts:countRemindersDue": "takes nothing",
-  "search.ts:recentCustomers": "takes nothing",
+  "staff.ts:listStaff": "takes nothing",
   "stock.ts:listStockAlerts": "takes nothing",
   "stock.ts:listStock": "takes nothing; the stock screen filters in the browser",
   "jobs.ts:listActiveJobs": "takes nothing; the board shows every active card",
@@ -71,6 +71,29 @@ const ID_ONLY_ALLOWED = new Set([
   "vehicles.ts:getVehicle",
   "vehicles.ts:softDeleteVehicle",
   "vehicles.ts:vehiclesForCustomer",
+]);
+
+/**
+ * Money, costs and accounts. Being signed in is not enough for these: an
+ * employee has a valid session, so a plain getCurrentUser() here would be a
+ * leak the UI can never show you.
+ */
+const ADMIN_ONLY_MODULES = new Set(["expenses.ts", "reports.ts", "staff.ts"]);
+const ADMIN_ONLY_ACTIONS = new Set([
+  "invoices.ts:listInvoices",
+  "invoices.ts:getReceivables",
+  "invoices.ts:voidInvoice",
+  "stock.ts:createStockItem",
+  "stock.ts:updateStockItem",
+  "stock.ts:softDeleteStockItem",
+  "stock.ts:restockItem",
+  "stock.ts:adjustStock",
+  "stock.ts:promoteMarketPartToStock",
+  "stock.ts:listStock",
+  "stock.ts:getLowStock",
+  "stock.ts:getStockItem",
+  "stock.ts:getJobMargin",
+  "stock.ts:getInvoiceMargin",
 ]);
 
 function bodyOf(source: string, start: number): string {
@@ -124,6 +147,14 @@ function main() {
 
       if (!authenticates) {
         findings.push({ file, fn, problem: "does not call getCurrentUser or requireUser" });
+      }
+
+      // 1b. Role, for anything that is not for employees.
+      if (
+        (ADMIN_ONLY_MODULES.has(file) || ADMIN_ONLY_ACTIONS.has(key)) &&
+        !/requireUser\((ADMIN_ROLES|DESTRUCTIVE_ROLES)\)/.test(body)
+      ) {
+        findings.push({ file, fn, problem: "must be restricted to the admin" });
       }
 
       // 2. Validation, for anything that takes input.

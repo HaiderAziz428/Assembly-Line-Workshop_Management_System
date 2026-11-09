@@ -12,6 +12,8 @@ import { adjustStock, restockItem } from "@/lib/actions/stock";
 import { formatPKR } from "@/lib/money";
 import { UNIT_LABEL } from "@/lib/stock";
 import type { StockUnit } from "@/lib/db/schema";
+import { useT } from "@/lib/i18n/client";
+import { rich } from "@/lib/i18n/rich";
 
 type Mode = "none" | "restock" | "adjust";
 
@@ -26,6 +28,7 @@ export function StockControls({
   qtyOnHand: number;
   lastCostPaisa: number | null;
 }) {
+  const t = useT();
   const [mode, setMode] = useState<Mode>("none");
 
   if (mode === "restock") {
@@ -39,11 +42,11 @@ export function StockControls({
     <div className="flex flex-wrap gap-2">
       <Button type="button" onClick={() => setMode("restock")}>
         <PackagePlus className="size-4" aria-hidden />
-        Restock
+        {t("Restock")}
       </Button>
       <Button type="button" variant="outline" onClick={() => setMode("adjust")}>
         <Scale className="size-4" aria-hidden />
-        Adjust after a count
+        {t("Adjust after a count")}
       </Button>
     </div>
   );
@@ -61,6 +64,7 @@ function Restock({
   lastCostPaisa: number | null;
   onDone: () => void;
 }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -71,10 +75,10 @@ function Restock({
     startTransition(async () => {
       const result = await restockItem(formData);
       if (!result.ok) {
-        setError(result.error);
+        setError(t(result.error));
         return;
       }
-      toast.success("Stock booked in");
+      toast.success(t("Stock booked in"));
       onDone();
       router.refresh();
     });
@@ -84,53 +88,53 @@ function Restock({
     <form action={submit} className="space-y-3 rounded-lg border border-border p-3">
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-28">
-          <Label htmlFor="qty">Quantity ({UNIT_LABEL[unit]})</Label>
+          <Label htmlFor="qty">{t("Quantity ({0})", t(UNIT_LABEL[unit]))}</Label>
           <Input
             id="qty"
             name="qty"
             inputMode="decimal"
             required
             autoFocus
-            className="mt-1 h-11 text-right tabular-nums"
+            className="mt-1 h-11 text-end tabular-nums"
           />
         </div>
         <div className="w-32">
-          <Label htmlFor="unitCost">Unit cost (Rs)</Label>
+          <Label htmlFor="unitCost">{t("Unit cost (Rs)")}</Label>
           <Input
             id="unitCost"
             name="unitCost"
             inputMode="decimal"
             required
-            className="mt-1 h-11 text-right tabular-nums"
+            className="mt-1 h-11 text-end tabular-nums"
             defaultValue={lastCostPaisa ? lastCostPaisa / 100 : ""}
           />
         </div>
         <div className="min-w-[10rem] flex-1">
-          <Label htmlFor="vendor">Vendor</Label>
-          <Input id="vendor" name="vendor" className="mt-1 h-11" placeholder="Which shop" />
+          <Label htmlFor="vendor">{t("Vendor")}</Label>
+          <Input id="vendor" name="vendor" className="mt-1 h-11" placeholder={t("Which shop")} />
         </div>
         <div className="w-44">
-          <Label htmlFor="receivedAt">Date</Label>
+          <Label htmlFor="receivedAt">{t("Date")}</Label>
           <Input id="receivedAt" name="receivedAt" type="date" className="mt-1 h-11" />
         </div>
       </div>
 
       <p className="text-xs text-muted-foreground">
-        This writes a purchase into the ledger and becomes the new last cost.
+        {t("This writes a purchase into the ledger and becomes the new last cost.")}
       </p>
 
       {error ? (
         <p role="alert" className="text-sm text-destructive">
-          {error}
+          {t(error)}
         </p>
       ) : null}
 
       <div className="flex gap-2">
         <Button type="submit" disabled={pending}>
-          {pending ? "Booking in…" : "Book in"}
+          {pending ? t("Booking in…") : t("Book in")}
         </Button>
         <Button type="button" variant="ghost" onClick={onDone}>
-          Cancel
+          {t("Cancel")}
         </Button>
       </div>
     </form>
@@ -149,6 +153,7 @@ function Adjust({
   qtyOnHand: number;
   onDone: () => void;
 }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -162,10 +167,10 @@ function Adjust({
     startTransition(async () => {
       const result = await adjustStock(formData);
       if (!result.ok) {
-        setError(result.error);
+        setError(t(result.error));
         return;
       }
-      toast.success("Count adjusted");
+      toast.success(t("Count adjusted"));
       onDone();
       router.refresh();
     });
@@ -175,7 +180,7 @@ function Adjust({
     <form action={submit} className="space-y-3 rounded-lg border border-border p-3">
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-32">
-          <Label htmlFor="newQty">Counted ({UNIT_LABEL[unit]})</Label>
+          <Label htmlFor="newQty">{t("Counted ({0})", t(UNIT_LABEL[unit]))}</Label>
           <Input
             id="newQty"
             name="newQty"
@@ -184,41 +189,39 @@ function Adjust({
             autoFocus
             value={newQty}
             onChange={(e) => setNewQty(e.target.value)}
-            className="mt-1 h-11 text-right tabular-nums"
+            className="mt-1 h-11 text-end tabular-nums"
           />
         </div>
         <div className="min-w-[12rem] flex-1">
-          <Label htmlFor="note">Why (required)</Label>
+          <Label htmlFor="note">{t("Why (required)")}</Label>
           <Input
             id="note"
             name="note"
             required
             className="mt-1 h-11"
-            placeholder="Physical count on 28 Aug"
+            placeholder={t("Physical count on 28 Aug")}
           />
         </div>
       </div>
 
       <p className="text-xs text-muted-foreground">
-        System says {qtyOnHand}. This writes an adjustment of{" "}
-        <span className="font-medium tabular-nums">
+        {rich(t("System says {0}. This writes an adjustment of {1} into the ledger, so the change is explainable later."), qtyOnHand, <span className="font-medium tabular-nums">
           {Number.isFinite(delta) ? (delta > 0 ? `+${delta}` : delta) : "—"}
-        </span>{" "}
-        into the ledger, so the change is explainable later.
+        </span>)}
       </p>
 
       {error ? (
         <p role="alert" className="text-sm text-destructive">
-          {error}
+          {t(error)}
         </p>
       ) : null}
 
       <div className="flex gap-2">
         <Button type="submit" disabled={pending}>
-          {pending ? "Adjusting…" : "Adjust"}
+          {pending ? t("Adjusting…") : t("Adjust")}
         </Button>
         <Button type="button" variant="ghost" onClick={onDone}>
-          Cancel
+          {t("Cancel")}
         </Button>
       </div>
     </form>

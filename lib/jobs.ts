@@ -95,6 +95,13 @@ export function isOverdue(
 }
 
 /** "3 days", "4h", "20m" — how long the car has been sitting here. */
+/** Translated by unit, since Urdu writes "2 دن" and not "2d". */
+export const ELAPSED_LABEL: Record<string, string> = {
+  m: "{0}m",
+  h: "{0}h",
+  d: "{0}d",
+};
+
 export function elapsedLabel(from: Date, now: Date = new Date()): string {
   const ms = Math.max(0, now.getTime() - from.getTime());
   const minutes = Math.floor(ms / 60000);

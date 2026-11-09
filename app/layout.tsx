@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Anton, Barlow, Barlow_Semi_Condensed, Geist_Mono } from "next/font/google";
+import { Anton, Barlow, Barlow_Semi_Condensed, Geist_Mono, Noto_Nastaliq_Urdu } from "next/font/google";
 
 import { Toaster } from "@/components/ui/sonner";
+import { LocaleProvider } from "@/lib/i18n/client";
+import { dirFor } from "@/lib/i18n/config";
+import { getLocale, getMessages } from "@/lib/i18n/server";
 import { WORKSHOP_LOCATION, WORKSHOP_NAME } from "@/lib/navigation";
 
 import "./globals.css";
@@ -34,6 +37,15 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+/** Not preloaded: English users never download it. */
+const urdu = Noto_Nastaliq_Urdu({
+  variable: "--font-urdu",
+  subsets: ["arabic"],
+  weight: ["400", "500", "600", "700"],
+  preload: false,
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: {
     default: WORKSHOP_NAME,
@@ -48,15 +60,21 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const [locale, messages] = await Promise.all([getLocale(), getMessages()]);
+  const dir = dirFor(locale);
+
   return (
     <html
-      lang="en"
-      className={`${barlow.variable} ${anton.variable} ${barlowCondensed.variable} ${geistMono.variable} h-full antialiased`}
+      lang={locale}
+      dir={dir}
+      className={`${barlow.variable} ${anton.variable} ${barlowCondensed.variable} ${geistMono.variable} ${urdu.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
-        {children}
-        <Toaster position="top-center" />
+        <LocaleProvider locale={locale} messages={messages}>
+          {children}
+          <Toaster position="top-center" dir={dir} />
+        </LocaleProvider>
       </body>
     </html>
   );

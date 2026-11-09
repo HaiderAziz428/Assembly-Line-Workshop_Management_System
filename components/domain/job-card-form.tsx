@@ -13,6 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createJobCard, lastOdometer } from "@/lib/actions/jobs";
+import { useT } from "@/lib/i18n/client";
+import { rich } from "@/lib/i18n/rich";
 
 export function JobCardForm({
   initialVehicle,
@@ -23,6 +25,7 @@ export function JobCardForm({
   initialLastOdometer?: number | null;
   defaultPromisedAt: string;
 }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -60,12 +63,12 @@ export function JobCardForm({
     startTransition(async () => {
       const result = await createJobCard(formData);
       if (result.ok) {
-        toast.success(`${result.data.jobNo ?? "Job card"} opened`);
+        toast.success(t("{0} opened", result.data.jobNo ?? t("Job card")));
         router.push(`/jobs/${result.data.id}`);
         return;
       }
       setFieldErrors(result.fieldErrors ?? {});
-      toast.error(result.error);
+      toast.error(t(result.error));
     });
   }
 
@@ -79,19 +82,19 @@ export function JobCardForm({
 
       <div className="space-y-2">
         <Label htmlFor="complaint">
-          Complaint <span className="text-muted-foreground">(required)</span>
+          {rich(t("Complaint {0}"), <span className="text-muted-foreground">{t("(required)")}</span>)}
         </Label>
         <Textarea
           id="complaint"
           name="complaint"
           rows={3}
           required
-          placeholder="What did the customer say is wrong?"
+          placeholder={t("What did the customer say is wrong?")}
           aria-invalid={Boolean(fieldErrors.complaint) || undefined}
         />
         {fieldErrors.complaint ? (
           <p role="alert" className="text-sm text-destructive">
-            {fieldErrors.complaint}
+            {t(fieldErrors.complaint)}
           </p>
         ) : null}
       </div>
@@ -99,8 +102,7 @@ export function JobCardForm({
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="odometerKm">
-            Odometer (km){" "}
-            <span className="text-muted-foreground">(required)</span>
+            {rich(t("Odometer (km) {0}"), <span className="text-muted-foreground">{t("(required)")}</span>)}
           </Label>
           <Input
             id="odometerKm"
@@ -116,32 +118,30 @@ export function JobCardForm({
           />
           {fieldErrors.odometerKm ? (
             <p role="alert" className="text-sm text-destructive">
-              {fieldErrors.odometerKm}
+              {t(fieldErrors.odometerKm)}
             </p>
           ) : lowerThanLast ? (
             <p
               role="status"
               className="rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-sm"
             >
-              Lower than the last reading of{" "}
-              <span className="font-medium tabular-nums">
-                {previousKm?.toLocaleString()} km
-              </span>
-              . Saving anyway is fine if the cluster was replaced.
+              {rich(t("Lower than the last reading of {0}. Saving anyway is fine if the cluster was replaced."), <span className="font-medium tabular-nums">
+                {t("{0} km", previousKm?.toLocaleString())}
+              </span>)}
             </p>
           ) : previousKm !== null ? (
             <p className="text-xs text-muted-foreground tabular-nums">
-              Last recorded: {previousKm.toLocaleString()} km
+              {t("Last recorded: {0} km", previousKm.toLocaleString())}
             </p>
           ) : (
             <p className="text-xs text-muted-foreground">
-              No previous reading for this vehicle.
+              {t("No previous reading for this vehicle.")}
             </p>
           )}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="promisedAt">Promised</Label>
+          <Label htmlFor="promisedAt">{t("Promised")}</Label>
           <Input
             id="promisedAt"
             name="promisedAt"
@@ -152,24 +152,24 @@ export function JobCardForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="assignedTo">Mechanic</Label>
+          <Label htmlFor="assignedTo">{t("Mechanic")}</Label>
           <Input
             id="assignedTo"
             name="assignedTo"
             className="h-11"
-            placeholder="Who is working on it"
+            placeholder={t("Who is working on it")}
           />
         </div>
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="notes">Notes</Label>
+        <Label htmlFor="notes">{t("Notes")}</Label>
         <Textarea id="notes" name="notes" rows={2} />
       </div>
 
       <div className="flex gap-3 pt-2">
         <Button type="submit" size="lg" className="h-11" disabled={pending}>
-          {pending ? "Opening…" : "Open job card"}
+          {pending ? t("Opening…") : t("Open job card")}
         </Button>
         <Button
           type="button"
@@ -178,7 +178,7 @@ export function JobCardForm({
           className="h-11"
           onClick={() => router.back()}
         >
-          Cancel
+          {t("Cancel")}
         </Button>
       </div>
     </form>

@@ -14,6 +14,7 @@ import { formatPK } from "@/lib/dates";
 import { PAYMENT_METHODS, type Payment } from "@/lib/db/schema";
 import { METHOD_LABEL } from "@/lib/invoices";
 import { formatPKR } from "@/lib/money";
+import { useT } from "@/lib/i18n/client";
 
 /**
  * The ledger runs forward: each payment shows the balance *after* it, which
@@ -33,6 +34,7 @@ export function PaymentLedger({
   balancePaisa: number;
   voided: boolean;
 }) {
+  const t = useT();
   const [taking, setTaking] = useState(false);
 
   // Each row carries the balance *after* it, so the last line of the ledger
@@ -55,7 +57,7 @@ export function PaymentLedger({
     <Card className="overflow-hidden p-0">
       {rows.length === 0 ? (
         <p className="px-4 py-6 text-center text-sm text-muted-foreground">
-          Nothing collected yet.
+          {t("Nothing collected yet.")}
         </p>
       ) : (
         <ul className="divide-y divide-border">
@@ -67,17 +69,15 @@ export function PaymentLedger({
               <span className="w-24 text-muted-foreground tabular-nums">
                 {formatPK(payment.receivedAt)}
               </span>
-              <span className="w-28">{METHOD_LABEL[payment.method]}</span>
+              <span className="w-28">{t(METHOD_LABEL[payment.method])}</span>
               <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
                 {payment.reference ?? payment.note ?? ""}
               </span>
-              <span className="w-24 text-right font-medium tabular-nums">
+              <span className="w-24 text-end font-medium tabular-nums">
                 {formatPKR(payment.amountPaisa)}
               </span>
-              <span className="w-28 text-right text-xs text-muted-foreground tabular-nums">
-                {balanceAfter > 0
-                  ? `${formatPKR(balanceAfter)} left`
-                  : "settled"}
+              <span className="w-28 text-end text-xs text-muted-foreground tabular-nums">
+                {balanceAfter > 0 ? t("{0} left", formatPKR(balanceAfter)) : t("settled")}
               </span>
             </li>
           ))}
@@ -95,7 +95,7 @@ export function PaymentLedger({
           ) : (
             <Button type="button" onClick={() => setTaking(true)}>
               <Plus className="size-4" aria-hidden />
-              Take payment
+              {t("Take payment")}
             </Button>
           )}
         </div>
@@ -113,6 +113,7 @@ function TakePayment({
   balancePaisa: number;
   onDone: () => void;
 }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -125,10 +126,10 @@ function TakePayment({
     startTransition(async () => {
       const result = await recordPayment(formData);
       if (!result.ok) {
-        setError(result.error);
+        setError(t(result.error));
         return;
       }
-      toast.success("Payment recorded");
+      toast.success(t("Payment recorded"));
       onDone();
       router.refresh();
     });
@@ -138,20 +139,20 @@ function TakePayment({
     <form action={submit} className="space-y-3">
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-36">
-          <Label htmlFor="amount">Amount (Rs)</Label>
+          <Label htmlFor="amount">{t("Amount (Rs)")}</Label>
           <Input
             id="amount"
             name="amount"
             inputMode="decimal"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            className="mt-1 h-11 text-right tabular-nums"
+            className="mt-1 h-11 text-end tabular-nums"
             autoFocus
           />
         </div>
 
         <div className="w-40">
-          <Label htmlFor="method">Method</Label>
+          <Label htmlFor="method">{t("Method")}</Label>
           <select
             id="method"
             name="method"
@@ -161,40 +162,39 @@ function TakePayment({
           >
             {PAYMENT_METHODS.map((m) => (
               <option key={m} value={m}>
-                {METHOD_LABEL[m]}
+                {t(METHOD_LABEL[m])}
               </option>
             ))}
           </select>
         </div>
 
         <div className="min-w-[9rem] flex-1">
-          <Label htmlFor="reference">Reference</Label>
+          <Label htmlFor="reference">{t("Reference")}</Label>
           <Input
             id="reference"
             name="reference"
             className="mt-1 h-11"
-            placeholder="Transaction or cheque no"
+            placeholder={t("Transaction or cheque no")}
           />
         </div>
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Outstanding balance is {formatPKR(balancePaisa)}. Payments cannot be
-        edited afterwards — void the invoice and reissue to correct a mistake.
+        {t("Outstanding balance is {0}. Payments cannot be edited afterwards — void the invoice and reissue to correct a mistake.", formatPKR(balancePaisa))}
       </p>
 
       {error ? (
         <p role="alert" className="text-sm text-destructive">
-          {error}
+          {t(error)}
         </p>
       ) : null}
 
       <div className="flex gap-2">
         <Button type="submit" disabled={pending}>
-          {pending ? "Recording…" : "Record payment"}
+          {pending ? t("Recording…") : t("Record payment")}
         </Button>
         <Button type="button" variant="ghost" onClick={onDone}>
-          Cancel
+          {t("Cancel")}
         </Button>
       </div>
     </form>

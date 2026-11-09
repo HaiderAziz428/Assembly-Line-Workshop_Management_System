@@ -7,6 +7,7 @@ import type { JobSummary } from "@/lib/actions/jobs";
 import { ACTIVE_JOB_STATUSES, type JobStatus } from "@/lib/db/schema";
 import { isOverdue, STATUS_LABEL } from "@/lib/jobs";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/client";
 
 /**
  * The shop floor.
@@ -16,6 +17,7 @@ import { cn } from "@/lib/utils";
  * a phone in one hand.
  */
 export function JobBoard({ jobs }: { jobs: JobSummary[] }) {
+  const t = useT();
   const [filter, setFilter] = useState<JobStatus | "all">("all");
 
   const byStatus = new Map<JobStatus, JobSummary[]>();
@@ -30,23 +32,21 @@ export function JobBoard({ jobs }: { jobs: JobSummary[] }) {
     <>
       {overdueCount > 0 ? (
         <p className="mb-4 rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
-          {overdueCount} {overdueCount === 1 ? "car is" : "cars are"} past the
-          promised time.
+          {t("{0} {1} past the promised time.", overdueCount, overdueCount === 1 ? t("car is") : t("cars are"))}
         </p>
       ) : null}
 
       {/* Filter is a phone convenience; the desktop board shows everything. */}
       <div className="mb-4 flex gap-2 overflow-x-auto pb-1 md:hidden">
         <FilterChip active={filter === "all"} onClick={() => setFilter("all")}>
-          All ({jobs.length})
-        </FilterChip>
+          {t("All ({0})", jobs.length)}</FilterChip>
         {ACTIVE_JOB_STATUSES.map((s) => (
           <FilterChip
             key={s}
             active={filter === s}
             onClick={() => setFilter(s)}
           >
-            {STATUS_LABEL[s]} ({byStatus.get(s)?.length ?? 0})
+            {t(STATUS_LABEL[s])} ({byStatus.get(s)?.length ?? 0})
           </FilterChip>
         ))}
       </div>
@@ -63,17 +63,17 @@ export function JobBoard({ jobs }: { jobs: JobSummary[] }) {
             <section
               key={status}
               className="min-w-[80vw] shrink-0 sm:min-w-[60vw] md:min-w-0"
-              aria-label={STATUS_LABEL[status]}
+              aria-label={t(STATUS_LABEL[status])}
             >
               <h2 className="mb-2 flex items-baseline justify-between font-condensed text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                {STATUS_LABEL[status]}
+                {t(STATUS_LABEL[status])}
                 <span className="tabular-nums">{column.length}</span>
               </h2>
 
               <div className="space-y-3">
                 {column.length === 0 ? (
                   <p className="rounded-xl border border-dashed border-border px-3 py-6 text-center text-xs text-muted-foreground">
-                    Nothing here
+                    {t("Nothing here")}
                   </p>
                 ) : (
                   column.map((job) => <JobCardTile key={job.id} job={job} />)

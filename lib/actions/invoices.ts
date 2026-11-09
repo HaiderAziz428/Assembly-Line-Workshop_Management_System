@@ -4,7 +4,7 @@ import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm"
 import { revalidatePath } from "next/cache";
 
 import type { ActionResult } from "@/lib/actions/customers";
-import { DESTRUCTIVE_ROLES, getCurrentUser, requireUser } from "@/lib/auth-guard";
+import { ADMIN_ROLES, DESTRUCTIVE_ROLES, getCurrentUser, requireUser } from "@/lib/auth-guard";
 import { dateRangeSchema, invoiceFilterSchema } from "@/lib/validation/queries";
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings-db";
@@ -408,7 +408,7 @@ export async function listInvoices(filter?: {
   from?: Date;
   to?: Date;
 }): Promise<InvoiceSummary[]> {
-  await getCurrentUser();
+  await requireUser(ADMIN_ROLES);
   const f = invoiceFilterSchema.parse(filter);
 
   const where = [];
@@ -486,7 +486,7 @@ async function loadInvoice(condition: ReturnType<typeof eq>) {
 
 /** Header figures for the receivables screen. */
 export async function getReceivables(range?: { from: Date; to: Date }) {
-  await getCurrentUser();
+  await requireUser(ADMIN_ROLES);
   const window = range ? dateRangeSchema.parse(range) : undefined;
 
   const [outstanding] = await db

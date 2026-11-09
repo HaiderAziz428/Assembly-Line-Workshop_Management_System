@@ -6,12 +6,17 @@ import { Card, CardContent } from "@/components/ui/card";
 import { getCustomer } from "@/lib/actions/customers";
 import { listMakes, listModels } from "@/lib/actions/vehicles";
 import { normaliseReg } from "@/lib/phone";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Add vehicle" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Add vehicle") };
+}
 
 export default async function NewVehiclePage({
   searchParams,
 }: PageProps<"/vehicles/new">) {
+  const t = await getT();
   const { q, customerId } = await searchParams;
 
   const prefill = typeof q === "string" ? q.trim() : "";
@@ -31,8 +36,8 @@ export default async function NewVehiclePage({
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader
-        title="Add vehicle"
-        description="Registration, make, model and owner are required."
+        title={t("Add vehicle")}
+        description={t("Registration, make, model and owner are required.")}
       />
       <Card>
         <CardContent>

@@ -16,6 +16,7 @@ import { getVehicle } from "@/lib/actions/vehicles";
 import { todayPK } from "@/lib/periods";
 import { formatPhone, formatReg, toWhatsAppNumber } from "@/lib/phone";
 import { getSettings } from "@/lib/settings-db";
+import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata({
   params,
@@ -33,6 +34,7 @@ export async function generateMetadata({
  * rather than renegotiating this page every time.
  */
 export default async function VehiclePage({ params }: PageProps<"/vehicles/[id]">) {
+  const t = await getT();
   const { id } = await params;
   const record = await getVehicle(id);
   if (!record) notFound();
@@ -71,7 +73,7 @@ export default async function VehiclePage({ params }: PageProps<"/vehicles/[id]"
             render={<Link href={`/vehicles/${vehicle.id}/edit`} />}
           >
             <Pencil className="size-4" aria-hidden />
-            Edit
+            {t("Edit")}
           </Button>
           <Button
             variant="outline"
@@ -80,7 +82,7 @@ export default async function VehiclePage({ params }: PageProps<"/vehicles/[id]"
             render={<Link href={`/vehicles/${vehicle.id}/transfer`} />}
           >
             <ArrowLeftRight className="size-4" aria-hidden />
-            Transfer
+            {t("Transfer")}
           </Button>
         </div>
       </div>
@@ -91,7 +93,7 @@ export default async function VehiclePage({ params }: PageProps<"/vehicles/[id]"
         <Card>
           <CardContent className="flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">Current owner</p>
+              <p className="text-xs text-muted-foreground">{t("Current owner")}</p>
               <Link
                 href={`/customers/${owner.id}`}
                 className="block truncate text-lg font-medium underline-offset-4 hover:underline"
@@ -114,22 +116,22 @@ export default async function VehiclePage({ params }: PageProps<"/vehicles/[id]"
               }
             >
               <MessageCircle className="size-4" aria-hidden />
-              WhatsApp
+              {t("WhatsApp")}
             </Button>
           </CardContent>
         </Card>
 
         <Card>
           <CardContent className="grid gap-x-8 gap-y-4 sm:grid-cols-3">
-            <Detail label="Chassis" value={vehicle.chassisNo} mono />
-            <Detail label="Engine" value={vehicle.engineNo} mono />
+            <Detail label={t("Chassis")} value={vehicle.chassisNo} mono />
+            <Detail label={t("Engine")} value={vehicle.engineNo} mono />
             <Detail
-              label="Fuel"
+              label={t("Fuel")}
               value={vehicle.fuelType ? vehicle.fuelType.toUpperCase() : null}
             />
             {vehicle.notes ? (
               <div className="sm:col-span-3">
-                <p className="text-xs text-muted-foreground">Notes</p>
+                <p className="text-xs text-muted-foreground">{t("Notes")}</p>
                 <p className="mt-0.5 text-sm whitespace-pre-line">
                   {vehicle.notes}
                 </p>
@@ -138,7 +140,7 @@ export default async function VehiclePage({ params }: PageProps<"/vehicles/[id]"
           </CardContent>
         </Card>
 
-        <Section title="Service history">
+        <Section title={t("Service history")}>
           <ServiceHistory
             entries={service.entries}
             visitCount={service.visitCount}
@@ -146,12 +148,11 @@ export default async function VehiclePage({ params }: PageProps<"/vehicles/[id]"
           />
         </Section>
 
-        <Section title="Reminders">
+        <Section title={t("Reminders")}>
           <div className="space-y-4">
             {openReminders.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Nothing outstanding for this car. Reminders are offered when a
-                job card is delivered, and can be added here by hand.
+                {t("Nothing outstanding for this car. Reminders are offered when a job card is delivered, and can be added here by hand.")}
               </p>
             ) : (
               <Card className="overflow-hidden p-0">
@@ -175,7 +176,7 @@ export default async function VehiclePage({ params }: PageProps<"/vehicles/[id]"
           </div>
         </Section>
 
-        <Section title="Ownership history">
+        <Section title={t("Ownership history")}>
           <OwnershipHistory entries={history} currentOwnerId={owner.id} />
         </Section>
 
@@ -186,7 +187,7 @@ export default async function VehiclePage({ params }: PageProps<"/vehicles/[id]"
             render={<Link href={`/jobs/new?vehicleId=${vehicle.id}`} />}
           >
             <Plus className="size-4" aria-hidden />
-            Open new job card
+            {t("Open new job card")}
           </Button>
         </div>
       </div>

@@ -13,6 +13,7 @@ import { STATUS_LABEL, STATUS_TONE } from "@/lib/jobs";
 import { formatPKR } from "@/lib/money";
 import { formatPhone, formatReg, toWhatsAppNumber } from "@/lib/phone";
 import { cn } from "@/lib/utils";
+import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata({
   params,
@@ -25,6 +26,7 @@ export async function generateMetadata({
 export default async function CustomerPage({
   params,
 }: PageProps<"/customers/[id]">) {
+  const t = await getT();
   const { id } = await params;
   const record = await getCustomer(id);
   if (!record) notFound();
@@ -47,7 +49,7 @@ export default async function CustomerPage({
             render={<Link href={`/customers/${customer.id}/edit`} />}
           >
             <Pencil className="size-4" aria-hidden />
-            Edit
+            {t("Edit")}
           </Button>
           <Button
             size="lg"
@@ -61,7 +63,7 @@ export default async function CustomerPage({
             }
           >
             <MessageCircle className="size-4" aria-hidden />
-            WhatsApp
+            {t("WhatsApp")}
           </Button>
         </div>
       </div>
@@ -72,7 +74,7 @@ export default async function CustomerPage({
         {balance.outstandingPaisa > 0 ? (
           <Card className="border-destructive/40 bg-destructive/5">
             <CardContent>
-              <p className="text-xs text-muted-foreground">Outstanding balance</p>
+              <p className="text-xs text-muted-foreground">{t("Outstanding balance")}</p>
               <p className="text-3xl font-semibold text-destructive tabular-nums">
                 {formatPKR(balance.outstandingPaisa)}
               </p>
@@ -90,7 +92,7 @@ export default async function CustomerPage({
                         {formatPK(inv.issuedAt)}
                       </span>
                       <span className="tabular-nums">
-                        {formatPKR(inv.totalPaisa - inv.paidPaisa)} due
+                        {t("{0} due", formatPKR(inv.totalPaisa - inv.paidPaisa))}
                       </span>
                     </Link>
                   </li>
@@ -103,24 +105,24 @@ export default async function CustomerPage({
         <Card>
           <CardHeader>
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Contact
+              {t("Contact")}
             </CardTitle>
           </CardHeader>
           <CardContent className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-            <Detail label="Phone" value={formatPhone(customer.phone)} />
+            <Detail label={t("Phone")} value={formatPhone(customer.phone)} />
             <Detail
-              label="Alternate phone"
+              label={t("Alternate phone")}
               value={customer.altPhone ? formatPhone(customer.altPhone) : null}
             />
-            <Detail label="Address" value={customer.address} />
-            <Detail label="Notes" value={customer.notes} />
+            <Detail label={t("Address")} value={customer.address} />
+            <Detail label={t("Notes")} value={customer.notes} />
           </CardContent>
         </Card>
 
         <section>
           <div className="mb-3 flex items-center justify-between">
             <h2 className="font-condensed text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-              Vehicles
+              {t("Vehicles")}
             </h2>
             <Button
               variant="ghost"
@@ -128,13 +130,13 @@ export default async function CustomerPage({
               render={<Link href={`/vehicles/new?customerId=${customer.id}`} />}
             >
               <Plus className="size-4" aria-hidden />
-              Add vehicle
+              {t("Add vehicle")}
             </Button>
           </div>
 
           {vehicles.length === 0 ? (
             <Card className="p-6 text-center text-sm text-muted-foreground">
-              No vehicles on this customer yet.
+              {t("No vehicles on this customer yet.")}
             </Card>
           ) : (
             <ul className="grid gap-3 sm:grid-cols-2">
@@ -166,11 +168,11 @@ export default async function CustomerPage({
 
         <section>
           <h2 className="mb-3 font-condensed text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-            Recent jobs
+            {t("Recent jobs")}
           </h2>
           {recentJobs.length === 0 ? (
             <Card className="p-6 text-center text-sm text-muted-foreground">
-              No job cards for this customer yet.
+              {t("No job cards for this customer yet.")}
             </Card>
           ) : (
             <Card className="overflow-hidden p-0">
@@ -196,14 +198,16 @@ export default async function CustomerPage({
                           STATUS_TONE[j.status],
                         )}
                       >
-                        {STATUS_LABEL[j.status]}
+                        {t(STATUS_LABEL[j.status])}
                       </span>
                       <span className="text-xs text-muted-foreground tabular-nums">
                         {formatPK(j.receivedAt)}
                       </span>
-                      <span className="w-20 text-right font-medium tabular-nums">
-                        {formatPKR(j.totalPaisa)}
-                      </span>
+                      {j.totalPaisa !== null ? (
+                        <span className="w-20 text-end font-medium tabular-nums">
+                          {formatPKR(j.totalPaisa)}
+                        </span>
+                      ) : null}
                     </Link>
                   </li>
                 ))}

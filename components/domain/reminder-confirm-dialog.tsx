@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { confirmReminders, type SuggestedReminder } from "@/lib/actions/reminders";
 import { REMINDER_TYPE_LABEL } from "@/lib/reminders";
+import { useT } from "@/lib/i18n/client";
 
 /**
  * What the workshop is offered when a job is delivered.
@@ -36,6 +37,7 @@ export function ReminderConfirmDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [rows, setRows] = useState(() =>
     suggestions.map((s) => ({ ...s, chosen: true })),
@@ -60,16 +62,12 @@ export function ReminderConfirmDialog({
     startTransition(async () => {
       const result = await confirmReminders(jobCardId, chosen);
       if (!result.ok) {
-        toast.error(result.error);
+        toast.error(t(result.error));
         return;
       }
       onOpenChange(false);
       toast.success(
-        result.data.created === 0
-          ? "No reminders added"
-          : result.data.created === 1
-            ? "1 reminder added"
-            : `${result.data.created} reminders added`,
+        result.data.created === 0 ? t("No reminders added") : result.data.created === 1 ? t("1 reminder added") : t("{0} reminders added", result.data.created),
       );
     });
   }
@@ -78,10 +76,9 @@ export function ReminderConfirmDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Remind this customer later?</DialogTitle>
+          <DialogTitle>{t("Remind this customer later?")}</DialogTitle>
           <DialogDescription>
-            Based on what was done on this job. Nothing is sent automatically —
-            these appear on the Reminders screen for someone to act on.
+            {t("Based on what was done on this job. Nothing is sent automatically — these appear on the Reminders screen for someone to act on.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -96,9 +93,9 @@ export function ReminderConfirmDialog({
                   onChange={(e) => update(index, { chosen: e.target.checked })}
                 />
                 <span>
-                  <span className="block font-medium">{row.label}</span>
+                  <span className="block font-medium">{t(row.label)}</span>
                   <span className="block text-xs text-muted-foreground">
-                    {REMINDER_TYPE_LABEL[row.type]}
+                    {t(REMINDER_TYPE_LABEL[row.type])}
                   </span>
                 </span>
               </label>
@@ -106,7 +103,7 @@ export function ReminderConfirmDialog({
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor={`due-date-${index}`} className="text-xs">
-                    Due date
+                    {t("Due date")}
                   </Label>
                   <Input
                     id={`due-date-${index}`}
@@ -121,12 +118,12 @@ export function ReminderConfirmDialog({
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor={`due-km-${index}`} className="text-xs">
-                    Or at km
+                    {t("Or at km")}
                   </Label>
                   <Input
                     id={`due-km-${index}`}
                     inputMode="numeric"
-                    className="h-10 text-right tabular-nums"
+                    className="h-10 text-end tabular-nums"
                     disabled={!row.chosen}
                     value={row.dueOdometer ?? ""}
                     onChange={(e) => {
@@ -141,7 +138,7 @@ export function ReminderConfirmDialog({
 
               {row.chosen && row.dueDate === null && row.dueOdometer === null ? (
                 <p role="alert" className="mt-2 text-xs text-destructive">
-                  Give a date or a reading, or untick this one.
+                  {t("Give a date or a reading, or untick this one.")}
                 </p>
               ) : null}
             </li>
@@ -150,10 +147,10 @@ export function ReminderConfirmDialog({
 
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-            Not now
+            {t("Not now")}
           </Button>
           <Button type="button" disabled={pending} onClick={save}>
-            {pending ? "Saving…" : "Add reminders"}
+            {pending ? t("Saving…") : t("Add reminders")}
           </Button>
         </DialogFooter>
       </DialogContent>

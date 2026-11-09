@@ -9,10 +9,11 @@ import { toast } from "sonner";
 import { changeJobStatus, type JobSummary } from "@/lib/actions/jobs";
 import { formatPKLongDate } from "@/lib/dates";
 import type { JobStatus } from "@/lib/db/schema";
-import { elapsedLabel, isOverdue, nextStatuses, STATUS_LABEL } from "@/lib/jobs";
+import { ELAPSED_LABEL, elapsedLabel, isOverdue, nextStatuses, STATUS_LABEL } from "@/lib/jobs";
 import { formatPKR } from "@/lib/money";
 import { formatReg } from "@/lib/phone";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/client";
 
 /**
  * One car on the board. The plate is the largest thing on it — that is what
@@ -22,10 +23,12 @@ import { cn } from "@/lib/utils";
  * misfires constantly and a two-tap select does not.
  */
 export function JobCardTile({ job }: { job: JobSummary }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
   const overdue = isOverdue(job.promisedAt, job.status);
+  const elapsed = elapsedLabel(job.receivedAt);
   const moves = nextStatuses(job.status);
 
   function onStatusChange(to: string) {
@@ -43,10 +46,10 @@ export function JobCardTile({ job }: { job: JobSummary }) {
       fd.set("status", to);
       const result = await changeJobStatus(fd);
       if (!result.ok) {
-        toast.error(result.error);
+        toast.error(t(result.error));
         return;
       }
-      toast.success(`${job.jobNo} → ${STATUS_LABEL[to as JobStatus]}`);
+      toast.success(`${job.jobNo} → ${t(STATUS_LABEL[to as JobStatus])}`);
       router.refresh();
     });
   }
@@ -97,35 +100,37 @@ export function JobCardTile({ job }: { job: JobSummary }) {
             ) : (
               <Clock className="size-3.5" aria-hidden />
             )}
-            {overdue ? "Overdue" : elapsedLabel(job.receivedAt)}
+            {overdue ? t("Overdue") : t(ELAPSED_LABEL[elapsed.slice(-1)]!, elapsed.slice(0, -1))}
           </span>
           <span className="text-muted-foreground">
-            {job.itemCount} {job.itemCount === 1 ? "item" : "items"}
+            {job.itemCount} {job.itemCount === 1 ? t("item") : t("items")}
           </span>
-          <span className="font-medium tabular-nums">
-            {formatPKR(job.totalPaisa)}
-          </span>
+          {job.totalPaisa !== null ? (
+            <span className="font-medium tabular-nums">
+              {formatPKR(job.totalPaisa)}
+            </span>
+          ) : null}
         </div>
 
         {overdue && job.promisedAt ? (
           <p className="mt-1 text-[11px] text-destructive">
-            Promised {formatPKLongDate(job.promisedAt)}
+            {t("Promised {0}", formatPKLongDate(job.promisedAt))}
           </p>
         ) : null}
       </Link>
 
       {moves.length > 0 ? (
         <select
-          aria-label={`Change status of ${job.jobNo}`}
+          aria-label={t("Change status of {0}", job.jobNo)}
           value=""
           disabled={pending}
           onChange={(e) => onStatusChange(e.target.value)}
           className="mt-2 h-9 w-full rounded-lg border border-input bg-background px-2 text-xs"
         >
-          <option value="">Move to…</option>
+          <option value="">{t("Move to…")}</option>
           {moves.map((s) => (
             <option key={s} value={s}>
-              {STATUS_LABEL[s]}
+              {t(STATUS_LABEL[s])}
             </option>
           ))}
         </select>

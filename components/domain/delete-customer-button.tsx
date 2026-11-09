@@ -17,6 +17,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { softDeleteCustomer } from "@/lib/actions/customers";
+import { useT } from "@/lib/i18n/client";
 
 export function DeleteCustomerButton({
   id,
@@ -27,6 +28,7 @@ export function DeleteCustomerButton({
   name: string;
   vehicleCount: number;
 }) {
+  const t = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -35,11 +37,11 @@ export function DeleteCustomerButton({
     startTransition(async () => {
       const result = await softDeleteCustomer(id);
       if (!result.ok) {
-        toast.error(result.error);
+        toast.error(t(result.error));
         return;
       }
       setOpen(false);
-      toast.success(`${name} removed`);
+      toast.success(t("{0} removed", name));
       router.push("/customers");
     });
   }
@@ -50,25 +52,21 @@ export function DeleteCustomerButton({
         render={
           <Button variant="destructive" size="lg" className="h-11">
             <Trash2 className="size-4" aria-hidden />
-            Remove customer
+            {t("Remove customer")}
           </Button>
         }
       />
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Remove {name}?</DialogTitle>
+          <DialogTitle>{t("Remove {0}?", name)}</DialogTitle>
           <DialogDescription>
-            They disappear from lists and search.
-            {vehicleCount > 0
-              ? ` Their ${vehicleCount} ${vehicleCount === 1 ? "vehicle stays" : "vehicles stay"} in the database, so nothing is lost.`
-              : ""}{" "}
-            Their phone number becomes free for a new customer.
+            {t("They disappear from lists and search.{0} Their phone number becomes free for a new customer.", vehicleCount > 0 ? t(" Their {0} {1} in the database, so nothing is lost.", vehicleCount, vehicleCount === 1 ? t("vehicle stays") : t("vehicles stay")) : "")}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <DialogClose render={<Button variant="ghost">Cancel</Button>} />
+          <DialogClose render={<Button variant="ghost">{t("Cancel")}</Button>} />
           <Button variant="destructive" onClick={onConfirm} disabled={pending}>
-            {pending ? "Removing…" : "Remove"}
+            {pending ? t("Removing…") : t("Remove")}
           </Button>
         </DialogFooter>
       </DialogContent>

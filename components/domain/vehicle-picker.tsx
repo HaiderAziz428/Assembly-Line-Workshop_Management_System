@@ -7,8 +7,10 @@ import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { search } from "@/lib/actions/search";
 import { formatPhone, formatReg } from "@/lib/phone";
+import { fetchSearch } from "@/lib/search";
+import { useT } from "@/lib/i18n/client";
+import { rich } from "@/lib/i18n/rich";
 
 export type PickedVehicle = {
   id: string;
@@ -35,6 +37,7 @@ export function VehiclePicker({
   error?: string;
   onPick?: (v: PickedVehicle | null) => void;
 }) {
+  const t = useT();
   const [picked, setPicked] = useState<PickedVehicle | null>(initial ?? null);
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState<PickedVehicle[]>([]);
@@ -45,22 +48,30 @@ export function VehiclePicker({
   useEffect(() => {
     if (picked || trimmed.length < 2) return;
 
+    const controller = new AbortController();
     const timer = setTimeout(() => {
       startTransition(async () => {
-        const results = await search(trimmed);
-        setMatches(
-          results.vehicles.map((v) => ({
-            id: v.id,
-            registration: v.registration,
-            make: v.make,
-            model: v.model,
-            ownerName: v.ownerName,
-            ownerPhone: v.ownerPhone,
-          })),
-        );
+        try {
+          const results = await fetchSearch(trimmed, controller.signal);
+          setMatches(
+            results.vehicles.map((v) => ({
+              id: v.id,
+              registration: v.registration,
+              make: v.make,
+              model: v.model,
+              ownerName: v.ownerName,
+              ownerPhone: v.ownerPhone,
+            })),
+          );
+        } catch {
+          // Aborted by the next keystroke, or offline: keep the last matches.
+        }
       });
     }, 250);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [trimmed, picked]);
 
   function choose(v: PickedVehicle | null) {
@@ -71,7 +82,7 @@ export function VehiclePicker({
   if (picked) {
     return (
       <div className="space-y-2">
-        <Label>Vehicle</Label>
+        <Label>{t("Vehicle")}</Label>
         <input type="hidden" name={name} value={picked.id} />
         <div className="flex min-h-14 items-center gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2">
           <Check className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -88,7 +99,7 @@ export function VehiclePicker({
             type="button"
             variant="ghost"
             size="icon-sm"
-            aria-label="Choose a different vehicle"
+            aria-label={t("Choose a different vehicle")}
             onClick={() => {
               choose(null);
               setQuery("");
@@ -105,26 +116,26 @@ export function VehiclePicker({
   return (
     <div className="space-y-2">
       <Label htmlFor="vehicle-search">
-        Vehicle <span className="text-muted-foreground">(required)</span>
+        {rich(t("Vehicle {0}"), <span className="text-muted-foreground">{t("(required)")}</span>)}
       </Label>
       <div className="relative">
         <Search
-          className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
           aria-hidden
         />
         <Input
           id="vehicle-search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Plate, phone or owner name…"
-          className="h-11 pl-9"
+          placeholder={t("Plate, phone or owner name…")}
+          className="h-11 ps-9"
           autoComplete="off"
           autoFocus
           aria-invalid={Boolean(error) || undefined}
         />
         {pending ? (
           <Loader2
-            className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground"
+            className="absolute end-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground"
             aria-hidden
           />
         ) : null}
@@ -139,10 +150,10 @@ export function VehiclePicker({
                   <button
                     type="button"
                     onClick={() => choose(v)}
-                    className="flex min-h-12 w-full items-center px-3 py-2 text-left text-sm transition-colors hover:bg-muted"
+                    className="flex min-h-12 w-full items-center px-3 py-2 text-start text-sm transition-colors hover:bg-muted"
                   >
                     <Car
-                      className="mr-3 size-4 shrink-0 text-muted-foreground"
+                      className="me-3 size-4 shrink-0 text-muted-foreground"
                       aria-hidden
                     />
                     <span className="min-w-0 flex-1">
@@ -160,13 +171,12 @@ export function VehiclePicker({
           ) : (
             <div className="p-3 text-sm">
               <p className="text-muted-foreground">
-                No vehicle matches “{trimmed}”.
-              </p>
+                {t("No vehicle matches “{0}”.", trimmed)}</p>
               <Link
                 href={`/vehicles/new?q=${encodeURIComponent(trimmed)}`}
                 className="mt-2 inline-block font-medium underline underline-offset-2"
               >
-                Add this vehicle first
+                {t("Add this vehicle first")}
               </Link>
             </div>
           )}
@@ -175,7 +185,7 @@ export function VehiclePicker({
 
       {error ? (
         <p role="alert" className="text-sm text-destructive">
-          {error}
+          {t(error)}
         </p>
       ) : null}
     </div>

@@ -11,6 +11,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { createExpense, updateExpense } from "@/lib/actions/expenses";
 import type { Expense } from "@/lib/db/schema";
 import type { ExpenseCategoryOption } from "@/lib/settings";
+import { useT } from "@/lib/i18n/client";
+import { rich } from "@/lib/i18n/rich";
 
 export function ExpenseForm({
   expense,
@@ -22,6 +24,7 @@ export function ExpenseForm({
   /** From Settings, so a category the workshop added is offered here. */
   categories: ExpenseCategoryOption[];
 }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -36,10 +39,10 @@ export function ExpenseForm({
 
       if (!result.ok) {
         setFieldErrors(result.fieldErrors ?? {});
-        toast.error(result.error);
+        toast.error(t(result.error));
         return;
       }
-      toast.success(editing ? "Expense updated" : "Expense recorded");
+      toast.success(editing ? t("Expense updated") : t("Expense recorded"));
       router.push("/expenses");
     });
   }
@@ -51,7 +54,7 @@ export function ExpenseForm({
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="category">
-            Category <span className="text-muted-foreground">(required)</span>
+            {rich(t("Category {0}"), <span className="text-muted-foreground">{t("(required)")}</span>)}
           </Label>
           <select
             id="category"
@@ -62,7 +65,7 @@ export function ExpenseForm({
           >
             {categories.map((c) => (
               <option key={c.slug} value={c.slug}>
-                {c.label}
+                {t(c.label)}
               </option>
             ))}
           </select>
@@ -70,14 +73,13 @@ export function ExpenseForm({
               becomes "Rent", "rent" and "RENT " within a month and the
               report stops meaning anything. Edit the list in Settings. */}
           <p className="text-xs text-muted-foreground">
-            Parts bought for a job are not expenses — they are already costed
-            on the job card.
+            {t("Parts bought for a job are not expenses — they are already costed on the job card.")}
           </p>
         </div>
 
         <div className="space-y-2">
           <Label htmlFor="spentOn">
-            Date <span className="text-muted-foreground">(required)</span>
+            {rich(t("Date {0}"), <span className="text-muted-foreground">{t("(required)")}</span>)}
           </Label>
           <Input
             id="spentOn"
@@ -89,14 +91,14 @@ export function ExpenseForm({
             aria-invalid={Boolean(fieldErrors.spentOn) || undefined}
           />
           <p className="text-xs text-muted-foreground">
-            The date it applies to. Change it to enter an older receipt.
+            {t("The date it applies to. Change it to enter an older receipt.")}
           </p>
         </div>
       </div>
 
       <div className="space-y-2">
         <Label htmlFor="description">
-          Description <span className="text-muted-foreground">(required)</span>
+          {rich(t("Description {0}"), <span className="text-muted-foreground">{t("(required)")}</span>)}
         </Label>
         <Input
           id="description"
@@ -104,13 +106,13 @@ export function ExpenseForm({
           required
           autoFocus={!editing}
           className="h-11"
-          placeholder="Electricity bill for August"
+          placeholder={t("Electricity bill for August")}
           defaultValue={expense?.description ?? ""}
           aria-invalid={Boolean(fieldErrors.description) || undefined}
         />
         {fieldErrors.description ? (
           <p role="alert" className="text-sm text-destructive">
-            {fieldErrors.description}
+            {t(fieldErrors.description)}
           </p>
         ) : null}
       </div>
@@ -118,26 +120,26 @@ export function ExpenseForm({
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="amount">
-            Amount (Rs) <span className="text-muted-foreground">(required)</span>
+            {rich(t("Amount (Rs) {0}"), <span className="text-muted-foreground">{t("(required)")}</span>)}
           </Label>
           <Input
             id="amount"
             name="amount"
             inputMode="decimal"
             required
-            className="h-11 text-right tabular-nums"
+            className="h-11 text-end tabular-nums"
             defaultValue={expense ? expense.amountPaisa / 100 : ""}
             aria-invalid={Boolean(fieldErrors.amountPaisa) || undefined}
           />
           {fieldErrors.amountPaisa ? (
             <p role="alert" className="text-sm text-destructive">
-              {fieldErrors.amountPaisa}
+              {t(fieldErrors.amountPaisa)}
             </p>
           ) : null}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="vendor">Paid to</Label>
+          <Label htmlFor="vendor">{t("Paid to")}</Label>
           <Input
             id="vendor"
             name="vendor"
@@ -148,13 +150,13 @@ export function ExpenseForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="note">Note</Label>
+        <Label htmlFor="note">{t("Note")}</Label>
         <Textarea id="note" name="note" rows={2} defaultValue={expense?.note ?? ""} />
       </div>
 
       <div className="flex gap-3 pt-2">
         <Button type="submit" size="lg" className="h-11" disabled={pending}>
-          {pending ? "Saving…" : editing ? "Save changes" : "Record expense"}
+          {pending ? t("Saving…") : editing ? t("Save changes") : t("Record expense")}
         </Button>
         <Button
           type="button"
@@ -163,7 +165,7 @@ export function ExpenseForm({
           className="h-11"
           onClick={() => router.back()}
         >
-          Cancel
+          {t("Cancel")}
         </Button>
       </div>
     </form>

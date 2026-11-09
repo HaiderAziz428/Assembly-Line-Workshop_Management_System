@@ -27,10 +27,10 @@ import {
 
 /* ── users (Phase 0) ─────────────────────────────────────────────────── */
 
-/** 'owner' | 'advisor' | 'mechanic' — stored as text, not a pg enum, so
- *  adding a role later is a data change rather than a migration.
- *  Nothing checks this column yet; that is deliberate. */
-export const USER_ROLES = ["owner", "advisor", "mechanic"] as const;
+/** `owner` is the admin. Stored as text, not a pg enum, so adding a role
+ *  later is a data change rather than a migration. What each role may do
+ *  lives in lib/permissions.ts. */
+export const USER_ROLES = ["owner", "employee"] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
 export const users = pgTable(

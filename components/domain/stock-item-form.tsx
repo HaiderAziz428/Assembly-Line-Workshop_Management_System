@@ -16,6 +16,8 @@ import {
   type StockUnit,
 } from "@/lib/db/schema";
 import { CATEGORY_LABEL, UNIT_LABEL } from "@/lib/stock";
+import { useT } from "@/lib/i18n/client";
+import { rich } from "@/lib/i18n/rich";
 
 /**
  * Only the fields the form actually edits. Quantity is not among them: it
@@ -32,6 +34,7 @@ export type StockItemFormValues = {
 };
 
 export function StockItemForm({ item }: { item?: StockItemFormValues }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -46,10 +49,10 @@ export function StockItemForm({ item }: { item?: StockItemFormValues }) {
 
       if (!result.ok) {
         setFieldErrors(result.fieldErrors ?? {});
-        toast.error(result.error);
+        toast.error(t(result.error));
         return;
       }
-      toast.success(editing ? "Item updated" : "Item added");
+      toast.success(editing ? t("Item updated") : t("Item added"));
       router.push(`/stock/${result.data.id}`);
     });
   }
@@ -60,7 +63,7 @@ export function StockItemForm({ item }: { item?: StockItemFormValues }) {
 
       <div className="space-y-2">
         <Label htmlFor="name">
-          Name <span className="text-muted-foreground">(required)</span>
+          {rich(t("Name {0}"), <span className="text-muted-foreground">{t("(required)")}</span>)}
         </Label>
         <Input
           id="name"
@@ -68,37 +71,37 @@ export function StockItemForm({ item }: { item?: StockItemFormValues }) {
           required
           autoFocus={!editing}
           className="h-11"
-          placeholder="Toyota genuine oil filter 90915-YZZE1"
+          placeholder={t("Toyota genuine oil filter 90915-YZZE1")}
           defaultValue={item?.name ?? ""}
           aria-invalid={Boolean(fieldErrors.name) || undefined}
         />
         {fieldErrors.name ? (
           <p role="alert" className="text-sm text-destructive">
-            {fieldErrors.name}
+            {t(fieldErrors.name)}
           </p>
         ) : null}
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor="category">Category</Label>
+          <Label htmlFor="category">{t("Category")}</Label>
           <select
             id="category"
             name="category"
             defaultValue={item?.category ?? ""}
             className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            <option value="">Not set</option>
+            <option value="">{t("Not set")}</option>
             {STOCK_CATEGORIES.map((c) => (
               <option key={c} value={c}>
-                {CATEGORY_LABEL[c]}
+                {t(CATEGORY_LABEL[c])}
               </option>
             ))}
           </select>
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="unit">Unit</Label>
+          <Label htmlFor="unit">{t("Unit")}</Label>
           <select
             id="unit"
             name="unit"
@@ -107,62 +110,59 @@ export function StockItemForm({ item }: { item?: StockItemFormValues }) {
           >
             {STOCK_UNITS.map((u) => (
               <option key={u} value={u}>
-                {UNIT_LABEL[u]}
+                {t(UNIT_LABEL[u])}
               </option>
             ))}
           </select>
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="reorderLevel">Reorder level</Label>
+          <Label htmlFor="reorderLevel">{t("Reorder level")}</Label>
           <Input
             id="reorderLevel"
             name="reorderLevel"
             inputMode="decimal"
-            className="h-11 text-right tabular-nums"
+            className="h-11 text-end tabular-nums"
             defaultValue={item ? Number(item.reorderLevel) : "0"}
           />
           <p className="text-xs text-muted-foreground">
-            At or below this, the item appears in alerts.
+            {t("At or below this, the item appears in alerts.")}
           </p>
         </div>
 
         <div className="space-y-2">
           <Label htmlFor="salePrice">
-            Sale price (Rs){" "}
-            <span className="text-muted-foreground">(required)</span>
+            {rich(t("Sale price (Rs) {0}"), <span className="text-muted-foreground">{t("(required)")}</span>)}
           </Label>
           <Input
             id="salePrice"
             name="salePrice"
             inputMode="decimal"
             required
-            className="h-11 text-right tabular-nums"
+            className="h-11 text-end tabular-nums"
             defaultValue={item ? item.salePricePaisa / 100 : ""}
             aria-invalid={Boolean(fieldErrors.salePricePaisa) || undefined}
           />
           <p className="text-xs text-muted-foreground">
-            What a job card charges by default. Cost comes from restocking.
+            {t("What a job card charges by default. Cost comes from restocking.")}
           </p>
         </div>
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="notes">Notes</Label>
+        <Label htmlFor="notes">{t("Notes")}</Label>
         <Textarea id="notes" name="notes" rows={2} defaultValue={item?.notes ?? ""} />
       </div>
 
       {/* Quantity is deliberately absent: it only ever moves through the
           ledger, via a restock or an adjustment. */}
       <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-        Quantity is not set here. Use <strong>Restock</strong> to book parts in,
-        or <strong>Adjust</strong> after a physical count — both leave a record
-        of why the number changed.
+        {rich(t("Quantity is not set here. Use {0} to book parts in, or {1} after a physical count — both leave a record of why the number changed."), <strong>{t("Restock")}</strong>, <strong>{t("Adjust")}</strong>)}
       </p>
 
       <div className="flex gap-3 pt-2">
         <Button type="submit" size="lg" className="h-11" disabled={pending}>
-          {pending ? "Saving…" : editing ? "Save changes" : "Add item"}
+          {pending ? t("Saving…") : editing ? t("Save changes") : t("Add item")}
         </Button>
         <Button
           type="button"
@@ -171,7 +171,7 @@ export function StockItemForm({ item }: { item?: StockItemFormValues }) {
           className="h-11"
           onClick={() => router.back()}
         >
-          Cancel
+          {t("Cancel")}
         </Button>
       </div>
     </form>

@@ -134,6 +134,43 @@ Client validation is a convenience; the server one is the real gate.
 
 ---
 
+## Roles
+
+There are two kinds of account. `owner` is the admin; `employee` is the workers' portal.
+The admin adds employees at `/staff`, and each one gets their own login.
+
+| | Admin | Employee |
+|---|---|---|
+| Job cards, line items, status, photos, customers, vehicles, reminders, search | Yes | Yes |
+| Issue the invoice for a job, record its payment | Yes | Yes |
+| Prices on one job, one customer's unpaid balance | Yes | Yes |
+| Dashboard, reports, expenses, stock screens, invoice list, staff, settings | Yes | No |
+| Part costs, margin, job totals in lists and history | Yes | No |
+| Void invoices, delete records | Yes | No |
+
+`lib/permissions.ts` says who may see which screen. The enforcement is on the server, in
+`lib/auth-guard.ts` and each Server Action. `npm run audit:actions` fails if an admin-only
+action stops checking the role. The role and account status are read from the database on
+every request, so switching off an employee takes effect on their next click.
+
+---
+
+## English and Urdu
+
+English is the default. The اردو button in the header and on the sign-in page switches the staff
+screens to Urdu and right-to-left, and each device remembers its own choice in a cookie.
+
+- The English text in the code is also the lookup key: `t("Save changes")` on the server via
+  `getT()`, in the browser via `useT()`. Urdu lives in `lib/i18n/ur.ts`.
+- A sentence with a value inside it stays whole so Urdu can reorder it: `t("Edit {0}", name)`, or
+  `rich(t("Nothing matches {0}."), <b>{q}</b>)` when it contains an element.
+- Use logical classes in new code (`ms-`, `pe-`, `text-end`, `start-`), or the layout will not flip.
+- `npm run audit:i18n` fails if any screen text has no Urdu entry.
+
+The invoice PDF, the customer's public invoice link and WhatsApp messages stay in English.
+
+---
+
 ## Repository layout
 
 ```

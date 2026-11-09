@@ -6,8 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { loginAction, type LoginState } from "@/lib/actions/auth";
+import { useT } from "@/lib/i18n/client";
 
 export function LoginForm({ nextPath }: { nextPath?: string }) {
+  const t = useT();
   const [state, formAction, pending] = useActionState<LoginState, FormData>(
     loginAction,
     {},
@@ -25,7 +27,7 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
       {nextPath ? <input type="hidden" name="next" value={nextPath} /> : null}
 
       <div className="space-y-2">
-        <Label htmlFor="email">Email</Label>
+        <Label htmlFor="email">{t("Email")}</Label>
         <Input
           id="email"
           name="email"
@@ -41,7 +43,7 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="password">Password</Label>
+        <Label htmlFor="password">{t("Password")}</Label>
         <Input
           id="password"
           name="password"
@@ -54,12 +56,12 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
 
       {state.error ? (
         <p role="alert" className="text-sm text-destructive">
-          {state.error}
+          {t(state.error)}
         </p>
       ) : null}
 
       <Button type="submit" size="lg" className="h-11 w-full" disabled={pending}>
-        {pending ? "Signing in…" : "Sign in"}
+        {pending ? t("Signing in…") : t("Sign in")}
       </Button>
     </form>
   );

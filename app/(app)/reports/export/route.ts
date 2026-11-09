@@ -1,4 +1,5 @@
 import { getCurrentUser } from "@/lib/auth-guard";
+import { isAdminRole } from "@/lib/permissions";
 import {
   fetchOperationsStats,
   fetchProfitSummary,
@@ -20,7 +21,8 @@ export const dynamic = "force-dynamic";
  * and needs to do arithmetic on it, which "Rs 8,450" makes impossible.
  */
 export async function GET(request: Request) {
-  await getCurrentUser();
+  const user = await getCurrentUser();
+  if (!isAdminRole(user.role)) return new Response("Forbidden", { status: 403 });
 
   const url = new URL(request.url);
   const tab = url.searchParams.get("tab") ?? "revenue";

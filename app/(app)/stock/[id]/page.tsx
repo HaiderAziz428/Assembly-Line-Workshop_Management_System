@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+
+import { requireAdminPage } from "@/lib/auth-guard";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle } from "lucide-react";
@@ -17,6 +19,7 @@ import {
   UNIT_LABEL,
 } from "@/lib/stock";
 import { cn } from "@/lib/utils";
+import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata({
   params,
@@ -29,6 +32,8 @@ export async function generateMetadata({
 export default async function StockItemPage({
   params,
 }: PageProps<"/stock/[id]">) {
+  const t = await getT();
+  await requireAdminPage();
   const { id } = await params;
   const record = await getStockItem(id);
   if (!record) notFound();
@@ -40,19 +45,17 @@ export default async function StockItemPage({
     <div className="mx-auto max-w-4xl">
       <PageHeader
         title={item.name}
-        description={item.category ? CATEGORY_LABEL[item.category] : undefined}
+        description={item.category ? t(CATEGORY_LABEL[item.category]) : undefined}
       />
 
       {level === "negative" ? (
         <p className="mb-4 flex items-center gap-2 rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
           <AlertTriangle className="size-4" aria-hidden />
-          The shelf is showing {item.qtyOnHand}. More went out than was booked
-          in — count it and adjust.
+          {t("The shelf is showing {0}. More went out than was booked in — count it and adjust.", item.qtyOnHand)}
         </p>
       ) : level === "low" ? (
         <p className="mb-4 rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-          At or below the reorder level of {item.reorderLevel}.
-        </p>
+          {t("At or below the reorder level of {0}.", item.reorderLevel)}</p>
       ) : null}
 
       <div className="space-y-6">
@@ -60,7 +63,7 @@ export default async function StockItemPage({
           <CardContent className="space-y-4">
             <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <Fact
-                label="On hand"
+                label={t("On hand")}
                 value={`${item.qtyOnHand} ${UNIT_LABEL[item.unit]}`}
                 tone={
                   level === "negative"
@@ -70,19 +73,19 @@ export default async function StockItemPage({
                       : undefined
                 }
               />
-              <Fact label="Reorder at" value={String(item.reorderLevel)} />
+              <Fact label={t("Reorder at")} value={String(item.reorderLevel)} />
               <Fact
-                label="Last cost"
+                label={t("Last cost")}
                 value={item.lastCostPaisa === null ? "—" : formatPKR(item.lastCostPaisa)}
               />
-              <Fact label="Sale price" value={formatPKR(item.salePricePaisa)} />
-              <Fact label="Units sold" value={String(unitsSold)} />
+              <Fact label={t("Sale price")} value={formatPKR(item.salePricePaisa)} />
+              <Fact label={t("Units sold")} value={String(unitsSold)} />
               <Fact
-                label="Average cost"
+                label={t("Average cost")}
                 value={averageCostPaisa === null ? "—" : formatPKR(averageCostPaisa)}
               />
               <Fact
-                label="Margin per unit"
+                label={t("Margin per unit")}
                 value={
                   item.lastCostPaisa === null
                     ? "—"
@@ -90,7 +93,7 @@ export default async function StockItemPage({
                 }
               />
               <Fact
-                label="Value on shelf"
+                label={t("Value on shelf")}
                 value={
                   item.lastCostPaisa === null
                     ? "—"
@@ -114,13 +117,13 @@ export default async function StockItemPage({
 
         <section>
           <h2 className="mb-3 font-condensed text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-            Movements
+            {t("Movements")}
           </h2>
           {/* The answer to "where did eight litres of oil go". */}
           <Card className="overflow-hidden p-0">
             {movements.length === 0 ? (
               <p className="px-4 py-6 text-center text-sm text-muted-foreground">
-                Nothing has moved yet.
+                {t("Nothing has moved yet.")}
               </p>
             ) : (
               <ul className="divide-y divide-border">
@@ -134,7 +137,7 @@ export default async function StockItemPage({
                     </span>
                     <span
                       className={cn(
-                        "w-16 text-right font-medium tabular-nums",
+                        "w-16 text-end font-medium tabular-nums",
                         m.delta > 0
                           ? "text-emerald-700 dark:text-emerald-300"
                           : "text-destructive",
@@ -142,7 +145,7 @@ export default async function StockItemPage({
                     >
                       {m.delta > 0 ? `+${m.delta}` : m.delta}
                     </span>
-                    <span className="w-32">{REASON_LABEL[m.reason]}</span>
+                    <span className="w-32">{t(REASON_LABEL[m.reason])}</span>
                     <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
                       {m.jobNo && m.jobCardId ? (
                         <Link
@@ -155,7 +158,7 @@ export default async function StockItemPage({
                         (m.vendor ?? m.note ?? "")
                       )}
                     </span>
-                    <span className="w-24 text-right text-xs text-muted-foreground tabular-nums">
+                    <span className="w-24 text-end text-xs text-muted-foreground tabular-nums">
                       {m.unitCostPaisa === null ? "" : formatPKR(m.unitCostPaisa)}
                     </span>
                   </li>
@@ -167,7 +170,7 @@ export default async function StockItemPage({
 
         <section>
           <h2 className="mb-3 font-condensed text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-            Item details
+            {t("Item details")}
           </h2>
           <Card>
             <CardContent>

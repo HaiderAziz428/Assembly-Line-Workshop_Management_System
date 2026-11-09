@@ -13,6 +13,22 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // Listed first so the stricter invoice rule below can override it.
+        source: "/:path*",
+        headers: [
+          // Nothing here is meant to be embedded, so no page can be framed
+          // and clicked through by another site.
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=63072000",
+          },
+          { key: "Permissions-Policy", value: "geolocation=(), microphone=()" },
+        ],
+      },
+      {
         // The public invoice URL is a bearer credential. It must never end
         // up in a search index.
         source: "/api/invoice/:path*",

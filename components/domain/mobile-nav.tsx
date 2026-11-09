@@ -12,18 +12,22 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { PRIMARY_NAV_ITEMS, SECONDARY_NAV_ITEMS } from "@/lib/navigation";
+import type { UserRole } from "@/lib/db/schema";
+import { navForRole } from "@/lib/navigation";
 import { Wordmark } from "@/components/domain/wordmark";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/client";
 
 /**
  * Bottom tab bar under 768px. Counter staff use this on a phone, one thumb,
  * so the four highest-traffic destinations are always one tap away and the
  * rest live behind "More".
  */
-export function MobileNav() {
+export function MobileNav({ role }: { role: UserRole }) {
+  const t = useT();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const { primary, secondary } = navForRole(role);
 
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(`${href}/`);
@@ -31,10 +35,10 @@ export function MobileNav() {
   return (
     <nav
       className="fixed inset-x-0 bottom-0 z-40 border-t border-sidebar-border bg-sidebar pb-[env(safe-area-inset-bottom)] md:hidden"
-      aria-label="Primary"
+      aria-label={t("Primary")}
     >
       <ul className="grid grid-cols-5">
-        {PRIMARY_NAV_ITEMS.map((item) => (
+        {primary.map((item) => (
           <li key={item.href}>
             <Link
               href={item.href}
@@ -47,7 +51,7 @@ export function MobileNav() {
               )}
             >
               <item.icon className="size-5" aria-hidden />
-              {item.label}
+              {t(item.label)}
             </Link>
           </li>
         ))}
@@ -57,13 +61,13 @@ export function MobileNav() {
             <SheetTrigger
               className={cn(
                 "flex min-h-14 w-full flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition-colors",
-                SECONDARY_NAV_ITEMS.some((i) => isActive(i.href))
+                secondary.some((i) => isActive(i.href))
                   ? "text-sidebar-primary"
                   : "text-sidebar-foreground/70",
               )}
             >
               <Menu className="size-5" aria-hidden />
-              More
+              {t("More")}
             </SheetTrigger>
             <SheetContent side="bottom" className="pb-[env(safe-area-inset-bottom)]">
               <SheetHeader>
@@ -72,7 +76,7 @@ export function MobileNav() {
                 </SheetTitle>
               </SheetHeader>
               <ul className="grid grid-cols-2 gap-2 p-4">
-                {SECONDARY_NAV_ITEMS.map((item) => (
+                {secondary.map((item) => (
                   <li key={item.href}>
                     <Link
                       href={item.href}
@@ -80,7 +84,7 @@ export function MobileNav() {
                       className="flex min-h-14 items-center gap-3 rounded-lg border border-border px-4 text-sm font-medium"
                     >
                       <item.icon className="size-4" aria-hidden />
-                      {item.label}
+                      {t(item.label)}
                     </Link>
                   </li>
                 ))}

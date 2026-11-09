@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth-guard";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus } from "lucide-react";
@@ -19,8 +20,12 @@ import {
 import { categoryLabel } from "@/lib/settings";
 import { getSettings } from "@/lib/settings-db";
 import { cn } from "@/lib/utils";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Expenses" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Expenses") };
+}
 
 const MONTH_LABEL = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
@@ -36,6 +41,8 @@ function monthName(day: string) {
 export default async function ExpensesPage({
   searchParams,
 }: PageProps<"/expenses">) {
+  const t = await getT();
+  await requireAdminPage();
   const { month, category } = await searchParams;
 
   const anchor =
@@ -70,17 +77,17 @@ export default async function ExpensesPage({
     <>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <PageHeader
-          title="Expenses"
-          description="What the workshop spends. Parts are costed on the job card, not here."
+          title={t("Expenses")}
+          description={t("What the workshop spends. Parts are costed on the job card, not here.")}
         />
         <Button size="lg" className="h-11" render={<Link href="/expenses/new" />}>
           <Plus className="size-4" aria-hidden />
-          Record expense
+          {t("Record expense")}
         </Button>
       </div>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <nav className="flex items-center gap-2" aria-label="Month">
+        <nav className="flex items-center gap-2" aria-label={t("Month")}>
           <Link
             href={`/expenses?month=${prev}${active ? `&category=${active}` : ""}`}
             className="rounded-lg border border-border px-3 py-2 text-sm"
@@ -100,9 +107,9 @@ export default async function ExpensesPage({
 
         <Card className="px-4 py-2">
           <span className="text-xs text-muted-foreground">
-            {monthName(from)} total
+            {t("{0} total", monthName(from))}
           </span>
-          <span className="ml-3 text-lg font-semibold tabular-nums">
+          <span className="ms-3 text-lg font-semibold tabular-nums">
             {formatPKR(totalPaisa)}
           </span>
         </Card>
@@ -110,7 +117,7 @@ export default async function ExpensesPage({
 
       <div className="mb-4 flex flex-wrap gap-2">
         <Chip href={`/expenses?month=${from}`} active={!active}>
-          All
+          {t("All")}
         </Chip>
         {byCategory
           .slice()
@@ -128,8 +135,7 @@ export default async function ExpensesPage({
 
       {rows.length === 0 ? (
         <Card className="p-8 text-center text-sm text-muted-foreground">
-          Nothing recorded for {monthName(from)}.
-        </Card>
+          {t("Nothing recorded for {0}.", monthName(from))}</Card>
       ) : (
         <Card className="overflow-hidden p-0">
           <ul className="divide-y divide-border">
@@ -156,7 +162,7 @@ export default async function ExpensesPage({
                       <span className="text-muted-foreground"> · {e.vendor}</span>
                     ) : null}
                   </span>
-                  <span className="w-28 text-right font-medium tabular-nums">
+                  <span className="w-28 text-end font-medium tabular-nums">
                     {formatPKR(e.amountPaisa)}
                   </span>
                 </Link>

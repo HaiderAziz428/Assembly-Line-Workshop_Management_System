@@ -17,6 +17,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { softDeleteVehicle } from "@/lib/actions/vehicles";
+import { useT } from "@/lib/i18n/client";
 
 export function DeleteVehicleButton({
   id,
@@ -25,6 +26,7 @@ export function DeleteVehicleButton({
   id: string;
   registration: string;
 }) {
+  const t = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -33,11 +35,11 @@ export function DeleteVehicleButton({
     startTransition(async () => {
       const result = await softDeleteVehicle(id);
       if (!result.ok) {
-        toast.error(result.error);
+        toast.error(t(result.error));
         return;
       }
       setOpen(false);
-      toast.success(`${registration} removed`);
+      toast.success(t("{0} removed", registration));
       router.push("/customers");
     });
   }
@@ -48,22 +50,21 @@ export function DeleteVehicleButton({
         render={
           <Button variant="destructive" size="lg" className="h-11">
             <Trash2 className="size-4" aria-hidden />
-            Remove vehicle
+            {t("Remove vehicle")}
           </Button>
         }
       />
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Remove {registration}?</DialogTitle>
+          <DialogTitle>{t("Remove {0}?", registration)}</DialogTitle>
           <DialogDescription>
-            It disappears from lists and search, and its registration becomes
-            free to use again. Nothing is deleted from the database.
+            {t("It disappears from lists and search, and its registration becomes free to use again. Nothing is deleted from the database.")}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <DialogClose render={<Button variant="ghost">Cancel</Button>} />
+          <DialogClose render={<Button variant="ghost">{t("Cancel")}</Button>} />
           <Button variant="destructive" onClick={onConfirm} disabled={pending}>
-            {pending ? "Removing…" : "Remove"}
+            {pending ? t("Removing…") : t("Remove")}
           </Button>
         </DialogFooter>
       </DialogContent>
