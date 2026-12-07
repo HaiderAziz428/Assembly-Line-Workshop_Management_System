@@ -58,6 +58,10 @@ export default auth((req) => {
 });
 
 export const config = {
-  /** Everything except Next internals, the auth endpoints and static files. */
-  matcher: ["/((?!api/auth|_next/static|_next/image|favicon.ico|.*\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  /**
+   * Everything except Next internals, the auth endpoints and static files.
+   * The web app manifest is excluded because browsers fetch it without
+   * cookies; redirecting it to /login breaks "Add to Home Screen".
+   */
+  matcher: ["/((?!api/auth|_next/static|_next/image|favicon.ico|manifest.webmanifest|.*\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
 };

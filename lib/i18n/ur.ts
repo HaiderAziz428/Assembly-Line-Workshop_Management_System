@@ -36,6 +36,7 @@ export const ur: Messages = {
   "Add employee": "ملازم شامل کریں",
   "Add item": "آئٹم شامل کریں",
   "Add labour": "لیبر شامل کریں",
+  "Add new": "نیا شامل کریں",
   "Add line": "لائن شامل کریں",
   "Add part": "پرزہ شامل کریں",
   "Add photos": "تصاویر شامل کریں",

@@ -52,12 +52,24 @@ export const metadata: Metadata = {
     template: `%s · ${WORKSHOP_NAME}`,
   },
   description: `Workshop management for ${WORKSHOP_NAME} Car Workshop, ${WORKSHOP_LOCATION}.`,
+  // iPhone ignores most of manifest.ts; this is what makes "Add to Home
+  // Screen" there open full screen with the workshop's name under the icon.
+  appleWebApp: {
+    capable: true,
+    title: WORKSHOP_NAME,
+    // "default" keeps the page below the status bar. black-translucent would
+    // slide the sticky header underneath the clock.
+    statusBarStyle: "default",
+  },
 };
 
 export const viewport: Viewport = {
   themeColor: "#0e213e",
   width: "device-width",
   initialScale: 1,
+  // Lets the installed app draw under the notch; the shell pads with
+  // env(safe-area-inset-*) so nothing ends up behind it.
+  viewportFit: "cover",
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
