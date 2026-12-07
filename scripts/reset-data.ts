@@ -61,7 +61,7 @@ async function counts(tables: readonly string[]) {
   const out: Record<string, number> = {};
   for (const t of tables) {
     const [row] = await sql<{ n: string }[]>`select count(*)::text as n from ${sql(t)}`;
-    out[t] = Number(row.n);
+    out[t] = Number(row?.n ?? 0);
   }
   return out;
 }
@@ -102,12 +102,12 @@ async function main() {
   const dump: Record<string, unknown> = { takenAt: new Date().toISOString(), host, tables: {} };
   const tables = dump.tables as Record<string, unknown[]>;
   for (const t of [...WIPE, ...KEEP]) {
-    tables[t] = await sql`select * from ${sql(t)}`;
+    tables[t] = Array.from(await sql`select * from ${sql(t)}`);
   }
   const seqs: Record<string, string> = {};
   for (const s of SEQUENCES) {
     const [row] = await sql<{ v: string }[]>`select last_value::text as v from ${sql(s)}`;
-    seqs[s] = row.v;
+    seqs[s] = row?.v ?? "";
   }
   dump.sequences = seqs;
 
