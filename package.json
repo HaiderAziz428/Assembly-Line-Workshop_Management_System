@@ -21,7 +21,8 @@
     "backup:verify": "tsx scripts/backup-verify.ts",
     "verify:phase6": "tsx scripts/verify-phase6.ts",
     "admin:create": "tsx scripts/create-admin.ts",
-    "audit:i18n": "tsx scripts/audit-i18n.ts"
+    "audit:i18n": "tsx scripts/audit-i18n.ts",
+    "data:reset": "tsx scripts/reset-data.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
